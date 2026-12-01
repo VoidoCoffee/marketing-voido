@@ -27,6 +27,11 @@
 
       <div class="topbar-controls">
         <div class="control-item">
+          <label for="accountSelector">Tài khoản:</label>
+          <select id="accountSelector" class="select-input" title="Chọn tài khoản làm việc"></select>
+        </div>
+
+        <div class="control-item">
           <label for="weekSelector">Kỳ báo cáo:</label>
           <select id="weekSelector" class="select-input">
             <option value="w1">Tuần 1 (01/12 - 07/12/2026)</option>
@@ -35,6 +40,13 @@
             <option value="w4">Tuần 4 (22/12 - 28/12/2026)</option>
           </select>
         </div>
+
+        <button id="btnOpenAddMember" class="btn btn-primary" title="Thêm thành viên mới vào team Marketing">
+          + Thành viên
+        </button>
+        <button id="btnOpenSync" class="btn btn-outline" title="Đồng bộ & gộp dữ liệu làm việc chung giữa nhiều tài khoản">
+          Đồng bộ Team
+        </button>
         <button id="btnExportCSV" class="btn btn-outline" title="Xuất báo cáo tuần ra file CSV chuẩn Excel">
           Xuất CSV
         </button>
@@ -44,12 +56,7 @@
       </div>
     </div>
 
-    <nav class="nav-tabs" aria-label="Điều hướng nhân sự">
-      <button class="tab-btn active" data-tab="overview">Tổng quan Team</button>
-      <button class="tab-btn" data-tab="hanh">Hồng Hạnh <span>Content</span></button>
-      <button class="tab-btn" data-tab="anh">Hồng Anh <span>CTV Video</span></button>
-      <button class="tab-btn" data-tab="huong">Thùy Hương <span>Performance Ads</span></button>
-    </nav>
+    <nav class="nav-tabs" id="navTabs" aria-label="Điều hướng nhân sự"></nav>
   </header>
 
   <main class="container">
@@ -61,9 +68,11 @@
         <div class="card-header">
           <div>
             <h2>Bảng Xếp Hạng Hiệu Suất Tuần</h2>
-            <p class="subtitle">Tự động tổng hợp từ trọng số KPI và nhật ký công việc từng thành viên</p>
+            <p class="subtitle">Tự động tổng hợp từ trọng số KPI và nhật ký công việc của tất cả thành viên</p>
           </div>
-          <span class="badge-period" id="currentWeekBadge">Tuần 1</span>
+          <div class="kpi-header-actions">
+            <span class="badge-period" id="currentWeekBadge">Tuần 1</span>
+          </div>
         </div>
         <div class="table-responsive">
           <table class="data-table">
@@ -100,7 +109,7 @@
           <div class="card-header">
             <div>
               <h3>Tỷ Trọng Điểm Views Quy Đổi (× 1.5)</h3>
-              <p class="subtitle">Đóng góp độ phủ giữa Content (Hồng Hạnh) và Video (Hồng Anh)</p>
+              <p class="subtitle">Đóng góp độ phủ từ các thành viên sản xuất nội dung & video</p>
             </div>
           </div>
           <div class="chart-box">
@@ -110,233 +119,97 @@
       </div>
     </section>
 
-    <!-- TAB 2: HỒNG HẠNH (CONTENT MARKETING) -->
-    <section id="tab-hanh" class="tab-panel">
-      <div class="member-banner">
-        <div>
-          <span class="role-pill">Content Marketing</span>
-          <h2>Hồng Hạnh</h2>
-          <p>Trọng tâm: Số lượng bài đăng tuần, tổng Views quy đổi (× 1.5), ER%, kịch bản và các đầu mục công việc phát sinh hàng tuần.</p>
-        </div>
-        <div class="score-box">
-          <span class="score-label">Tổng điểm KPI</span>
-          <strong class="score-value" id="hanhTotalScore">0%</strong>
-          <span class="score-rank" id="hanhRankBadge">—</span>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3>Bảng Chấm Điểm KPI Có Trọng Số</h3>
-            <p class="subtitle">Bổ sung đầu mục công việc tuần, chỉnh sửa tên, đơn vị, chiều đánh giá, mục tiêu & trọng số (%)</p>
-          </div>
-          <div class="kpi-toolbar">
-            <span class="weight-pill" id="hanhWeightBadge">Tổng trọng số: 100%</span>
-            <button class="btn btn-outline btn-sm" onclick="rebalanceWeights('hanh')" title="Tự động chia đều tỷ lệ trọng số về đúng 100%">Cân bằng 100%</button>
-            <button class="btn btn-primary btn-sm" onclick="addWeeklyKpi('hanh')">+ Thêm đầu mục KPI</button>
-          </div>
-        </div>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th style="min-width:240px;">Hạng mục KPI / Đầu việc tuần</th>
-                <th style="width:95px;">Đơn vị</th>
-                <th style="width:125px;">Đánh giá</th>
-                <th style="width:110px;">Mục tiêu</th>
-                <th style="width:120px;">Thực tế</th>
-                <th style="width:95px;">Trọng số (%)</th>
-                <th style="width:95px;">Hoàn thành</th>
-                <th style="width:95px;">Quy đổi</th>
-                <th style="width:125px;">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody id="hanhKpiBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3>Nhật Ký Bài Đăng Tuần</h3>
-            <p class="subtitle">Hệ thống tự động cộng số bài "Đã đăng" và nhân hệ số × 1.5 cho tổng Views</p>
-          </div>
-          <button class="btn btn-primary" id="btnAddPost">+ Thêm bài đăng</button>
-        </div>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Tiêu đề bài đăng</th>
-                <th>Kênh</th>
-                <th>Ngày đăng</th>
-                <th>Lượt Views</th>
-                <th>Điểm Views (× 1.5)</th>
-                <th>Trạng thái</th>
-                <th>Xóa</th>
-              </tr>
-            </thead>
-            <tbody id="hanhPostsBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: HỒNG ANH (CTV EDIT VIDEO) -->
-    <section id="tab-anh" class="tab-panel">
-      <div class="member-banner">
-        <div>
-          <span class="role-pill">CTV Edit Video</span>
-          <h2>Hồng Anh</h2>
-          <p>Trọng tâm: Số lượng video edit hoàn thiện, điểm Views từng clip (× 1.5), đúng deadline và đầu mục công việc tuần.</p>
-        </div>
-        <div class="score-box">
-          <span class="score-label">Tổng điểm KPI</span>
-          <strong class="score-value" id="anhTotalScore">0%</strong>
-          <span class="score-rank" id="anhRankBadge">—</span>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3>Bảng Chấm Điểm KPI Có Trọng Số</h3>
-            <p class="subtitle">Bổ sung đầu mục công việc tuần, chỉnh sửa chỉ số và cân bằng trọng số tự động</p>
-          </div>
-          <div class="kpi-toolbar">
-            <span class="weight-pill" id="anhWeightBadge">Tổng trọng số: 100%</span>
-            <button class="btn btn-outline btn-sm" onclick="rebalanceWeights('anh')" title="Tự động chia đều tỷ lệ trọng số về đúng 100%">Cân bằng 100%</button>
-            <button class="btn btn-primary btn-sm" onclick="addWeeklyKpi('anh')">+ Thêm đầu mục KPI</button>
-          </div>
-        </div>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th style="min-width:240px;">Hạng mục KPI / Đầu việc tuần</th>
-                <th style="width:95px;">Đơn vị</th>
-                <th style="width:125px;">Đánh giá</th>
-                <th style="width:110px;">Mục tiêu</th>
-                <th style="width:120px;">Thực tế</th>
-                <th style="width:95px;">Trọng số (%)</th>
-                <th style="width:95px;">Hoàn thành</th>
-                <th style="width:95px;">Quy đổi</th>
-                <th style="width:125px;">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody id="anhKpiBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3>Theo Dõi Clip-by-Clip</h3>
-            <p class="subtitle">Chỉ các clip ở trạng thái "Hoàn thiện" mới được cộng vào KPI số lượng video hoàn thiện</p>
-          </div>
-          <button class="btn btn-primary" id="btnAddClip">+ Thêm clip</button>
-        </div>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Tên Clip / Chủ đề</th>
-                <th>Nền tảng</th>
-                <th>Thời lượng</th>
-                <th>Trạng thái</th>
-                <th>Views thực tế</th>
-                <th>Điểm Views (× 1.5)</th>
-                <th>Xóa</th>
-              </tr>
-            </thead>
-            <tbody id="anhClipsBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 4: THÙY HƯƠNG (PERFORMANCE ADS) -->
-    <section id="tab-huong" class="tab-panel">
-      <div class="member-banner">
-        <div>
-          <span class="role-pill">Performance Marketing</span>
-          <h2>Thùy Hương</h2>
-          <p>Trọng tâm: Lượng Mess, Leads B2B, tối ưu CPL (thấp hơn mục tiêu là tốt), ROAS, CTR và các đầu mục Ads phát sinh tuần.</p>
-        </div>
-        <div class="score-box">
-          <span class="score-label">Tổng điểm KPI</span>
-          <strong class="score-value" id="huongTotalScore">0%</strong>
-          <span class="score-rank" id="huongRankBadge">—</span>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3>Bảng Chấm Điểm KPI Có Trọng Số</h3>
-            <p class="subtitle">Bổ sung đầu mục công việc tuần, chỉnh sửa chỉ số và cân bằng trọng số tự động</p>
-          </div>
-          <div class="kpi-toolbar">
-            <span class="weight-pill" id="huongWeightBadge">Tổng trọng số: 100%</span>
-            <button class="btn btn-outline btn-sm" onclick="rebalanceWeights('huong')" title="Tự động chia đều tỷ lệ trọng số về đúng 100%">Cân bằng 100%</button>
-            <button class="btn btn-primary btn-sm" onclick="addWeeklyKpi('huong')">+ Thêm đầu mục KPI</button>
-          </div>
-        </div>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th style="min-width:240px;">Hạng mục KPI / Đầu việc tuần</th>
-                <th style="width:95px;">Đơn vị</th>
-                <th style="width:125px;">Đánh giá</th>
-                <th style="width:110px;">Mục tiêu</th>
-                <th style="width:120px;">Thực tế</th>
-                <th style="width:95px;">Trọng số (%)</th>
-                <th style="width:95px;">Hoàn thành</th>
-                <th style="width:95px;">Quy đổi</th>
-                <th style="width:125px;">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody id="huongKpiBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3>Bảng Theo Dõi Chiến Dịch Ads</h3>
-            <p class="subtitle">Nhập Ngân sách, Doanh thu ước tính, Mess, Leads và CTR để tự động tính CPL & ROAS</p>
-          </div>
-          <button class="btn btn-primary" id="btnAddCampaign">+ Thêm chiến dịch</button>
-        </div>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Tên chiến dịch</th>
-                <th>Kênh Ads</th>
-                <th>Chi phí (VNĐ)</th>
-                <th>Doanh thu (VNĐ)</th>
-                <th>Mess</th>
-                <th>Leads</th>
-                <th>CPL (VNĐ)</th>
-                <th>CTR (%)</th>
-                <th>Xóa</th>
-              </tr>
-            </thead>
-            <tbody id="huongCampaignsBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+    <!-- DYNAMIC MEMBER PANELS -->
+    <div id="memberPanelsContainer"></div>
   </main>
 
+  <!-- MODAL: THÊM THÀNH VIÊN MỚI -->
+  <div id="modalAddMember" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3>Thêm Thành Viên Mới</h3>
+          <p class="subtitle">Tạo không gian theo dõi KPI & tài khoản làm việc chung cho nhân sự mới</p>
+        </div>
+        <button type="button" class="btn-icon-del" onclick="closeModal('modalAddMember')">✕</button>
+      </div>
+      <form id="formAddMember" class="modal-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="memberNameInput">Họ và tên *</label>
+            <input type="text" id="memberNameInput" class="table-input" placeholder="Ví dụ: Minh Quân" required />
+          </div>
+          <div class="form-group">
+            <label for="memberRoleInput">Vị trí / Chức danh *</label>
+            <input type="text" id="memberRoleInput" class="table-input" placeholder="Ví dụ: Social Media / Seeding" required />
+          </div>
+          <div class="form-group">
+            <label for="memberEmailInput">Tài khoản / Email làm việc *</label>
+            <input type="text" id="memberEmailInput" class="table-input" placeholder="quan@voidocoffee.vn" required />
+          </div>
+          <div class="form-group">
+            <label for="memberPermInput">Quyền hạn tài khoản</label>
+            <select id="memberPermInput" class="table-input">
+              <option value="member">Thành viên (Chỉnh sửa KPI & nhật ký của mình)</option>
+              <option value="admin">Quản lý (Toàn quyền chỉnh sửa cả team)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:12px;">
+          <label for="memberTemplateInput">Bộ KPI & Nhật ký khởi tạo</label>
+          <select id="memberTemplateInput" class="table-input">
+            <option value="content">Content Marketing (Bài đăng tuần, Views × 1.5, ER%, Kịch bản)</option>
+            <option value="video">Video Editor (Video hoàn thiện, Views clip × 1.5, Deadline)</option>
+            <option value="ads">Performance Ads (Mess, Leads, CPL ≤ mục tiêu, ROAS, CTR%)</option>
+            <option value="general">Marketing Tổng hợp (Đầu việc tuần, Đúng hạn, Chất lượng)</option>
+          </select>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeModal('modalAddMember')">Hủy</button>
+          <button type="submit" class="btn btn-primary">Tạo thành viên</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ĐỒNG BỘ & GỘP DỮ LIỆU NHIỀU TÀI KHOẢN -->
+  <div id="modalSync" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <div>
+          <h3>Đồng Bộ Dữ Liệu Làm Việc Chung</h3>
+          <p class="subtitle">Chia sẻ và gộp tiến độ KPI giữa nhiều tài khoản / thiết bị khác nhau</p>
+        </div>
+        <button type="button" class="btn-icon-del" onclick="closeModal('modalSync')">✕</button>
+      </div>
+
+      <div class="sync-section">
+        <h4>1. Xuất gói dữ liệu hiện tại để gửi cho thành viên / quản lý</h4>
+        <div class="sync-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btnCopySyncCode">Sao chép mã đồng bộ</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnDownloadSyncFile">Tải file đồng bộ (.json)</button>
+        </div>
+      </div>
+
+      <div class="sync-section">
+        <h4>2. Nhập & Gộp dữ liệu từ tài khoản khác</h4>
+        <p class="subtitle" style="margin-bottom:8px;">Dán mã đồng bộ JSON hoặc chọn file <code>.json</code> từ đồng nghiệp. Hệ thống sẽ tự động gộp thành viên mới và cập nhật số liệu từng nhân sự.</p>
+        <textarea id="syncImportText" class="sync-textarea" rows="5" placeholder='Dán chuỗi JSON đồng bộ vào đây...'></textarea>
+        <div class="sync-actions" style="margin-top:10px;">
+          <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+            Chọn file .json
+            <input type="file" id="syncFileInput" accept=".json,application/json" hidden />
+          </label>
+          <button type="button" class="btn btn-primary btn-sm" id="btnMergeSyncData">Gộp dữ liệu vào bảng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <footer class="footer">
-    <p>© 2026 VOIDO COFFEE ROASTER • Marketing KPI Tracker v2 • Dữ liệu tự động lưu cục bộ (localStorage)</p>
+    <p>© 2026 VOIDO COFFEE ROASTER • Marketing KPI Tracker • Hỗ trợ đa tài khoản & tự động chia tỷ trọng 100%</p>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
