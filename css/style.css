@@ -1,4 +1,4 @@
-/* VOIDO COFFEE ROASTER — Marketing KPI Tracker Stylesheet */
+/* VOIDO COFFEE ROASTER — Marketing KPI Tracker v2 Stylesheet */
 :root {
   --voido-red: #A30000;
   --voido-red-dark: #7A0000;
@@ -46,7 +46,7 @@ body {
 }
 
 .topbar-inner {
-  max-width: 1320px;
+  max-width: 1360px;
   margin: 0 auto;
   padding: 14px 24px;
   display: flex;
@@ -144,6 +144,7 @@ body {
   cursor: pointer;
   border: 1px solid transparent;
   transition: all 0.2s ease;
+  white-space: nowrap;
 }
 
 .btn-primary {
@@ -177,28 +178,36 @@ body {
 }
 
 .btn-sm {
-  padding: 5px 10px;
+  padding: 6px 11px;
   font-size: 0.76rem;
+}
+
+.btn-xs {
+  padding: 4px 8px;
+  font-size: 0.72rem;
+  border-radius: 6px;
 }
 
 .btn-icon-del {
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   color: var(--text-muted);
-  font-size: 1rem;
+  font-size: 0.9rem;
   cursor: pointer;
   padding: 4px 8px;
   border-radius: 6px;
+  transition: all 0.15s ease;
 }
 
 .btn-icon-del:hover {
   background: var(--danger-bg);
   color: var(--danger);
+  border-color: #FECACA;
 }
 
 /* Tabs */
 .nav-tabs {
-  max-width: 1320px;
+  max-width: 1360px;
   margin: 0 auto;
   padding: 0 24px;
   display: flex;
@@ -248,7 +257,7 @@ body {
 
 /* Main Container */
 .container {
-  max-width: 1320px;
+  max-width: 1360px;
   width: 100%;
   margin: 24px auto;
   padding: 0 24px;
@@ -348,6 +357,34 @@ body {
   border-radius: 99px;
 }
 
+/* KPI Toolbar & Weight Badges */
+.kpi-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.weight-pill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+
+.weight-pill.valid {
+  background: var(--success-bg);
+  color: var(--success);
+  border-color: #BBF7D0;
+}
+
+.weight-pill.invalid {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: #FECACA;
+}
+
 /* Member Banner */
 .member-banner {
   background: linear-gradient(135deg, var(--voido-red) 0%, var(--voido-red-dark) 100%);
@@ -384,7 +421,7 @@ body {
 .member-banner p {
   font-size: 0.84rem;
   opacity: 0.92;
-  max-width: 640px;
+  max-width: 660px;
 }
 
 .score-box {
@@ -421,15 +458,6 @@ body {
   border-radius: 99px;
 }
 
-.weight-indicator {
-  font-size: 0.82rem;
-  color: var(--text-muted);
-  background: var(--bg-page);
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border-light);
-}
-
 /* Tables */
 .table-responsive {
   overflow-x: auto;
@@ -443,10 +471,10 @@ body {
 
 .data-table th {
   text-align: left;
-  padding: 11px 12px;
+  padding: 11px 10px;
   background: var(--bg-page);
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: 0.73rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -455,7 +483,7 @@ body {
 }
 
 .data-table td {
-  padding: 11px 12px;
+  padding: 10px 10px;
   border-bottom: 1px solid var(--border-light);
   vertical-align: middle;
 }
@@ -464,14 +492,23 @@ body {
   background: #FCFBFB;
 }
 
+.data-table tbody tr.weekly-custom-row {
+  background: #FFFDFD;
+}
+
+.kpi-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .table-input {
   font-family: inherit;
-  font-size: 0.83rem;
+  font-size: 0.82rem;
   padding: 6px 8px;
   border: 1px solid var(--border-light);
   border-radius: 6px;
   width: 100%;
-  min-width: 80px;
   background: #FFFFFF;
   color: var(--text-main);
 }
@@ -479,24 +516,52 @@ body {
 .table-input:focus {
   outline: none;
   border-color: var(--voido-red);
+  box-shadow: 0 0 0 2px rgba(163, 0, 0, 0.1);
+}
+
+.table-input-bold {
+  font-weight: 600;
 }
 
 .table-input-num {
-  max-width: 110px;
+  max-width: 105px;
   text-align: right;
   font-weight: 600;
 }
 
+.table-input-unit {
+  max-width: 85px;
+}
+
 .auto-tag {
   display: inline-block;
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
   background: var(--voido-red-soft);
   color: var(--voido-red);
-  margin-left: 6px;
-  vertical-align: middle;
+  border: 1px solid var(--voido-red-border);
+  white-space: nowrap;
+}
+
+.weekly-tag {
+  display: inline-block;
+  font-size: 0.67rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+  white-space: nowrap;
+}
+
+.action-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
 }
 
 .highlight-val {

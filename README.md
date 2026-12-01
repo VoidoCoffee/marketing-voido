@@ -1,14 +1,19 @@
-# VOIDO COFFEE ROASTER — Marketing KPI Tracker
+# VOIDO COFFEE ROASTER — Marketing KPI Tracker (v2)
 
 Ứng dụng web theo dõi và chấm điểm KPI hàng tuần cho team Marketing của **VOIDO COFFEE ROASTER**, thiết kế theo bộ nhận diện thương hiệu tông đỏ `#A30000` và font **Montserrat**.
 
-## Tính năng chính
+## Tính năng nổi bật (Phiên bản v2)
 
 - **Tổng quan Team:** 4 thẻ chỉ số tổng hợp, bảng xếp hạng hiệu suất theo tuần và 2 biểu đồ trực quan (Chart.js).
+- **Quản lý đầu mục công việc tuần trong Bảng KPI Trọng Số:**
+  - **Thêm đầu mục KPI tuần (`+ Thêm đầu mục KPI`):** Bổ sung đầu việc phát sinh hàng tuần cho từng nhân sự (Hồng Hạnh, Hồng Anh, Thùy Hương), tự động gợi ý phần trọng số còn thiếu để đủ 100%.
+  - **Chỉnh sửa trực tiếp:** Sửa tên đầu việc, đơn vị tính, chiều đánh giá (`≥ Mục tiêu` hoặc `≤ Mục tiêu`), mục tiêu, thực tế và trọng số (%).
+  - **Cân bằng trọng số (`Cân bằng 100%`) & Cảnh báo:** Tự động kiểm tra tổng trọng số 100% và chia đều tỷ lệ chỉ với 1 cú nhấp.
+  - **Nhân bản sang 4 tuần (`Copy 4 tuần`):** Sao chép đầu mục KPI sang toàn bộ 4 tuần trong tháng.
 - **Hồng Hạnh (Content Marketing):** Theo dõi số lượng bài đăng tuần, tổng Views quy đổi (**× 1.5**), ER%, kịch bản và tiến độ xuất bản; đồng bộ tự động từ *Nhật ký bài đăng tuần*.
 - **Hồng Anh (CTV Edit Video):** Theo dõi số video edit hoàn thiện, điểm Views theo từng clip (**× 1.5**), tỷ lệ đúng deadline và tỷ lệ duyệt nhanh từ bảng *Clip-by-Clip*.
 - **Thùy Hương (Performance Marketing):** Theo dõi Mess, Leads, CPL (công thức *thấp hơn mục tiêu là tốt*), ROAS và CTR trung bình từ *Bảng Chiến dịch Ads*.
-- **Quản trị tiện lợi:** Chọn độc lập 4 tuần, chỉnh sửa trực tiếp Mục tiêu/Trọng số, tự động lưu cục bộ (`localStorage`) và xuất báo cáo **CSV** chuẩn UTF-8 cho Excel.
+- **Xuất báo cáo CSV:** Xuất đầy đủ cả KPI cố định lẫn đầu mục công việc tuần ra file CSV chuẩn UTF-8 BOM cho Excel.
 
 ## Cấu trúc thư mục
 
@@ -19,7 +24,7 @@ voido-marketing-kpi-tracker/
 │   └── style.css       # Bộ nhận diện VOIDO (#A30000, Montserrat)
 ├── js/
 │   ├── data.js         # Dữ liệu mẫu & cấu hình KPI mặc định
-│   └── app.js          # Logic tính điểm KPI, biểu đồ, lưu trữ & xuất CSV
+│   └── app.js          # Logic tính điểm KPI, thêm đầu việc tuần, biểu đồ & xuất CSV
 ├── assets/
 │   └── logo-voido.png  # Logo chính thức VOIDO COFFEE ROASTER
 ├── .gitignore
@@ -27,20 +32,17 @@ voido-marketing-kpi-tracker/
 └── README.md
 ```
 
-## Hướng dẫn đưa lên GitHub & bật GitHub Pages
+## Hướng dẫn cập nhật lên GitHub
 
-### Cách 1: Tải lên trực tiếp trên web GitHub (nhanh nhất)
-1. Tạo một Repository mới trên GitHub (ví dụ: `voido-marketing-kpi-tracker`), chọn chế độ **Public** (hoặc Private tùy nhu cầu).
-2. Nhấn **Add file** → **Upload files**, giải nén file ZIP và kéo toàn bộ file/thư mục bên trong `voido-marketing-kpi-tracker/` vào rồi nhấn **Commit changes**.
-3. Vào **Settings** → **Pages** → mục **Branch** chọn `main` và thư mục `/ (root)` → nhấn **Save**. Sau 1–2 phút, app sẽ chạy tại `https://<ten-tai-khoan>.github.io/voido-marketing-kpi-tracker/`.
+### Cách 1: Cập nhật trực tiếp trên giao diện web GitHub
+1. Giải nén file `voido-marketing-kpi-tracker-github-v2.zip`.
+2. Mở Repository của bạn trên GitHub, chọn **Add file** → **Upload files**.
+3. Kéo toàn bộ các file/thư mục bên trong `voido-marketing-kpi-tracker/` (`index.html`, `css/`, `js/`, `assets/`, `README.md`) thả vào để ghi đè phiên bản cũ, nhập commit message (ví dụ: `Update v2: Add weekly KPI items management`) và nhấn **Commit changes**.
 
-### Cách 2: Đẩy code bằng Git CLI
+### Cách 2: Cập nhật bằng Git CLI
 ```bash
-cd voido-marketing-kpi-tracker
-git init
+# Giải nén đè vào thư mục repo cục bộ của bạn, sau đó chạy:
 git add .
-git commit -m "Initial commit: VOIDO Marketing KPI Tracker"
-git branch -M main
-git remote add origin https://github.com/<ten-tai-khoan>/voido-marketing-kpi-tracker.git
-git push -u origin main
+git commit -m "Update v2: Add weekly KPI items management"
+git push origin main
 ```
