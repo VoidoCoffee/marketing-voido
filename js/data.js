@@ -1,4 +1,4 @@
-/* Dữ liệu mẫu & cấu hình KPI mặc định — VOIDO COFFEE ROASTER (v2) */
+/* Dữ liệu mẫu & cấu hình KPI mặc định — VOIDO COFFEE ROASTER */
 
 const WEEK_LABELS = {
   w1: "Tuần 1 (01/12 - 07/12/2026)",
@@ -11,11 +11,11 @@ function createWeekTemplate(seedOffset = 0) {
   return {
     hanh: {
       kpis: [
-        { id: "posts", name: "Số lượng bài đăng trong tuần", unit: "bài", target: 10, actual: 0, weight: 25, auto: true, custom: false, mode: "higher" },
-        { id: "views15", name: "Tổng lượng Views quy đổi (× 1.5)", unit: "điểm", target: 45000, actual: 0, weight: 35, auto: true, custom: false, mode: "higher" },
-        { id: "er", name: "Tỷ lệ tương tác trung bình (ER)", unit: "%", target: 4.5, actual: +(4.8 - seedOffset * 0.2).toFixed(1), weight: 15, auto: false, custom: false, mode: "higher" },
-        { id: "scripts", name: "Kịch bản video / bài PR B2B hoàn thiện", unit: "kịch bản", target: 5, actual: Math.max(3, 5 - seedOffset), weight: 15, auto: false, custom: false, mode: "higher" },
-        { id: "ontime", name: "Tỷ lệ đăng bài đúng tiến độ kế hoạch", unit: "%", target: 95, actual: Math.min(100, 96 - seedOffset * 2), weight: 10, auto: false, custom: false, mode: "higher" }
+        { id: "posts", name: "Số lượng bài đăng trong tuần", unit: "bài", target: 10, actual: 0, weight: 25, auto: true, mode: "higher" },
+        { id: "views15", name: "Tổng lượng Views quy đổi (× 1.5)", unit: "điểm", target: 45000, actual: 0, weight: 35, auto: true, mode: "higher" },
+        { id: "er", name: "Tỷ lệ tương tác trung bình (ER)", unit: "%", target: 4.5, actual: +(4.8 - seedOffset * 0.2).toFixed(1), weight: 15, auto: false, mode: "higher" },
+        { id: "scripts", name: "Kịch bản video / bài PR B2B hoàn thiện", unit: "kịch bản", target: 5, actual: Math.max(3, 5 - seedOffset), weight: 15, auto: false, mode: "higher" },
+        { id: "ontime", name: "Tỷ lệ đăng bài đúng tiến độ kế hoạch", unit: "%", target: 95, actual: Math.min(100, 96 - seedOffset * 2), weight: 10, auto: false, mode: "higher" }
       ],
       posts: [
         { title: "Bí quyết chọn gu rang Robusta Honey cho quán cà phê mới mở", channel: "Facebook", date: "2026-12-01", views: 8400 - seedOffset * 500, status: "Đã đăng" },
@@ -28,10 +28,10 @@ function createWeekTemplate(seedOffset = 0) {
     },
     anh: {
       kpis: [
-        { id: "completed", name: "Số lượng video edit hoàn thiện", unit: "video", target: 8, actual: 0, weight: 35, auto: true, custom: false, mode: "higher" },
-        { id: "clipViews15", name: "Tổng điểm Views theo từng clip (× 1.5)", unit: "điểm", target: 60000, actual: 0, weight: 40, auto: true, custom: false, mode: "higher" },
-        { id: "deadline", name: "Tỷ lệ bàn giao clip đúng deadline", unit: "%", target: 95, actual: Math.min(100, 95 - seedOffset * 2), weight: 15, auto: false, custom: false, mode: "higher" },
-        { id: "firstPass", name: "Tỷ lệ duyệt ngay (≤ 2 vòng chỉnh sửa)", unit: "%", target: 85, actual: Math.max(70, 88 - seedOffset * 3), weight: 10, auto: false, custom: false, mode: "higher" }
+        { id: "completed", name: "Số lượng video edit hoàn thiện", unit: "video", target: 8, actual: 0, weight: 35, auto: true, mode: "higher" },
+        { id: "clipViews15", name: "Tổng điểm Views theo từng clip (× 1.5)", unit: "điểm", target: 60000, actual: 0, weight: 40, auto: true, mode: "higher" },
+        { id: "deadline", name: "Tỷ lệ bàn giao clip đúng deadline", unit: "%", target: 95, actual: Math.min(100, 95 - seedOffset * 2), weight: 15, auto: false, mode: "higher" },
+        { id: "firstPass", name: "Tỷ lệ duyệt ngay (≤ 2 vòng chỉnh sửa)", unit: "%", target: 85, actual: Math.max(70, 88 - seedOffset * 3), weight: 10, auto: false, mode: "higher" }
       ],
       clips: [
         { title: "ASMR tiếng nổ First Crack mẻ rang Cầu Đất tại xưởng Voido", platform: "TikTok", duration: "0:42", status: "Hoàn thiện", views: 16500 - seedOffset * 1000 },
@@ -43,11 +43,11 @@ function createWeekTemplate(seedOffset = 0) {
     },
     huong: {
       kpis: [
-        { id: "mess", name: "Số lượng Tin nhắn (Mess) khách hỏi sỉ", unit: "mess", target: 180, actual: 0, weight: 25, auto: true, custom: false, mode: "higher" },
-        { id: "leads", name: "Số lượng Leads chủ quán chất lượng", unit: "leads", target: 60, actual: 0, weight: 30, auto: true, custom: false, mode: "higher" },
-        { id: "cpl", name: "Chi phí trung bình trên 1 Lead (CPL)", unit: "VNĐ", target: 85000, actual: 0, weight: 20, auto: true, custom: false, mode: "lower" },
-        { id: "roas", name: "Tỷ suất hoàn vốn quảng cáo (ROAS)", unit: "x", target: 4.0, actual: 0, weight: 15, auto: true, custom: false, mode: "higher" },
-        { id: "ctr", name: "Tỷ lệ nhấp quảng cáo trung bình (CTR)", unit: "%", target: 2.2, actual: 0, weight: 10, auto: true, custom: false, mode: "higher" }
+        { id: "mess", name: "Số lượng Tin nhắn (Mess) khách hỏi sỉ", unit: "mess", target: 180, actual: 0, weight: 25, auto: true, mode: "higher" },
+        { id: "leads", name: "Số lượng Leads chủ quán chất lượng", unit: "leads", target: 60, actual: 0, weight: 30, auto: true, mode: "higher" },
+        { id: "cpl", name: "Chi phí trung bình trên 1 Lead (CPL)", unit: "VNĐ", target: 85000, actual: 0, weight: 20, auto: true, mode: "lower" },
+        { id: "roas", name: "Tỷ suất hoàn vốn quảng cáo (ROAS)", unit: "x", target: 4.0, actual: 0, weight: 15, auto: true, mode: "higher" },
+        { id: "ctr", name: "Tỷ lệ nhấp quảng cáo trung bình (CTR)", unit: "%", target: 2.2, actual: 0, weight: 10, auto: true, mode: "higher" }
       ],
       campaigns: [
         { name: "FB Mess — Nguồn sỉ cà phê nguyên chất cho quán mới", channel: "Facebook Ads", spend: 2800000, revenue: 13500000, mess: 115 - seedOffset * 5, leads: 38 - seedOffset * 2, ctr: 2.6 },

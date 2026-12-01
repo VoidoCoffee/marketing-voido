@@ -116,7 +116,7 @@
         <div>
           <span class="role-pill">Content Marketing</span>
           <h2>Hồng Hạnh</h2>
-          <p>Trọng tâm: Số lượng bài đăng tuần, tổng Views quy đổi (× 1.5), ER%, kịch bản và các đầu mục công việc phát sinh hàng tuần.</p>
+          <p>Trọng tâm: Số lượng bài đăng tuần, tổng Views quy đổi (× 1.5), ER%, kịch bản và tiến độ xuất bản.</p>
         </div>
         <div class="score-box">
           <span class="score-label">Tổng điểm KPI</span>
@@ -129,27 +129,24 @@
         <div class="card-header">
           <div>
             <h3>Bảng Chấm Điểm KPI Có Trọng Số</h3>
-            <p class="subtitle">Bổ sung đầu mục công việc tuần, chỉnh sửa tên, đơn vị, chiều đánh giá, mục tiêu & trọng số (%)</p>
+            <p class="subtitle">Chỉnh sửa trực tiếp Mục tiêu, Trọng số (%) hoặc Thực tế (các dòng có nhãn Tự động đồng bộ từ Nhật ký bài đăng)</p>
           </div>
-          <div class="kpi-toolbar">
-            <span class="weight-pill" id="hanhWeightBadge">Tổng trọng số: 100%</span>
-            <button class="btn btn-outline btn-sm" onclick="rebalanceWeights('hanh')" title="Tự động chia đều tỷ lệ trọng số về đúng 100%">Cân bằng 100%</button>
-            <button class="btn btn-primary btn-sm" onclick="addWeeklyKpi('hanh')">+ Thêm đầu mục KPI</button>
+          <div class="kpi-header-actions">
+            <div class="weight-indicator">Tổng trọng số: <strong id="hanhWeightSum">100%</strong></div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="addWeeklyKpi('hanh')">+ Thêm đầu mục KPI</button>
           </div>
         </div>
         <div class="table-responsive">
           <table class="data-table">
             <thead>
               <tr>
-                <th style="min-width:240px;">Hạng mục KPI / Đầu việc tuần</th>
-                <th style="width:95px;">Đơn vị</th>
-                <th style="width:125px;">Đánh giá</th>
-                <th style="width:110px;">Mục tiêu</th>
-                <th style="width:120px;">Thực tế</th>
-                <th style="width:95px;">Trọng số (%)</th>
-                <th style="width:95px;">Hoàn thành</th>
-                <th style="width:95px;">Quy đổi</th>
-                <th style="width:125px;">Thao tác</th>
+                <th>Hạng mục KPI</th>
+                <th>Đơn vị</th>
+                <th>Mục tiêu</th>
+                <th>Thực tế</th>
+                <th>Trọng số (%)</th>
+                <th>Hoàn thành</th>
+                <th>Điểm quy đổi</th>
               </tr>
             </thead>
             <tbody id="hanhKpiBody"></tbody>
@@ -190,7 +187,7 @@
         <div>
           <span class="role-pill">CTV Edit Video</span>
           <h2>Hồng Anh</h2>
-          <p>Trọng tâm: Số lượng video edit hoàn thiện, điểm Views từng clip (× 1.5), đúng deadline và đầu mục công việc tuần.</p>
+          <p>Trọng tâm: Số lượng video edit hoàn thiện, điểm Views từng clip (× 1.5), đúng deadline và tỷ lệ duyệt nhanh.</p>
         </div>
         <div class="score-box">
           <span class="score-label">Tổng điểm KPI</span>
@@ -203,27 +200,24 @@
         <div class="card-header">
           <div>
             <h3>Bảng Chấm Điểm KPI Có Trọng Số</h3>
-            <p class="subtitle">Bổ sung đầu mục công việc tuần, chỉnh sửa chỉ số và cân bằng trọng số tự động</p>
+            <p class="subtitle">Video hoàn thiện và Tổng điểm Views (× 1.5) được tự động tính từ bảng Clip-by-Clip bên dưới</p>
           </div>
-          <div class="kpi-toolbar">
-            <span class="weight-pill" id="anhWeightBadge">Tổng trọng số: 100%</span>
-            <button class="btn btn-outline btn-sm" onclick="rebalanceWeights('anh')" title="Tự động chia đều tỷ lệ trọng số về đúng 100%">Cân bằng 100%</button>
-            <button class="btn btn-primary btn-sm" onclick="addWeeklyKpi('anh')">+ Thêm đầu mục KPI</button>
+          <div class="kpi-header-actions">
+            <div class="weight-indicator">Tổng trọng số: <strong id="anhWeightSum">100%</strong></div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="addWeeklyKpi('anh')">+ Thêm đầu mục KPI</button>
           </div>
         </div>
         <div class="table-responsive">
           <table class="data-table">
             <thead>
               <tr>
-                <th style="min-width:240px;">Hạng mục KPI / Đầu việc tuần</th>
-                <th style="width:95px;">Đơn vị</th>
-                <th style="width:125px;">Đánh giá</th>
-                <th style="width:110px;">Mục tiêu</th>
-                <th style="width:120px;">Thực tế</th>
-                <th style="width:95px;">Trọng số (%)</th>
-                <th style="width:95px;">Hoàn thành</th>
-                <th style="width:95px;">Quy đổi</th>
-                <th style="width:125px;">Thao tác</th>
+                <th>Hạng mục KPI</th>
+                <th>Đơn vị</th>
+                <th>Mục tiêu</th>
+                <th>Thực tế</th>
+                <th>Trọng số (%)</th>
+                <th>Hoàn thành</th>
+                <th>Điểm quy đổi</th>
               </tr>
             </thead>
             <tbody id="anhKpiBody"></tbody>
@@ -264,7 +258,7 @@
         <div>
           <span class="role-pill">Performance Marketing</span>
           <h2>Thùy Hương</h2>
-          <p>Trọng tâm: Lượng Mess, Leads B2B, tối ưu CPL (thấp hơn mục tiêu là tốt), ROAS, CTR và các đầu mục Ads phát sinh tuần.</p>
+          <p>Trọng tâm: Lượng Mess, Leads B2B, tối ưu CPL (thấp hơn mục tiêu là tốt), ROAS và CTR trung bình.</p>
         </div>
         <div class="score-box">
           <span class="score-label">Tổng điểm KPI</span>
@@ -277,27 +271,24 @@
         <div class="card-header">
           <div>
             <h3>Bảng Chấm Điểm KPI Có Trọng Số</h3>
-            <p class="subtitle">Bổ sung đầu mục công việc tuần, chỉnh sửa chỉ số và cân bằng trọng số tự động</p>
+            <p class="subtitle">Toàn bộ chỉ số thực tế đồng bộ trực tiếp từ Bảng Chiến Dịch Ads bên dưới</p>
           </div>
-          <div class="kpi-toolbar">
-            <span class="weight-pill" id="huongWeightBadge">Tổng trọng số: 100%</span>
-            <button class="btn btn-outline btn-sm" onclick="rebalanceWeights('huong')" title="Tự động chia đều tỷ lệ trọng số về đúng 100%">Cân bằng 100%</button>
-            <button class="btn btn-primary btn-sm" onclick="addWeeklyKpi('huong')">+ Thêm đầu mục KPI</button>
+          <div class="kpi-header-actions">
+            <div class="weight-indicator">Tổng trọng số: <strong id="huongWeightSum">100%</strong></div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="addWeeklyKpi('huong')">+ Thêm đầu mục KPI</button>
           </div>
         </div>
         <div class="table-responsive">
           <table class="data-table">
             <thead>
               <tr>
-                <th style="min-width:240px;">Hạng mục KPI / Đầu việc tuần</th>
-                <th style="width:95px;">Đơn vị</th>
-                <th style="width:125px;">Đánh giá</th>
-                <th style="width:110px;">Mục tiêu</th>
-                <th style="width:120px;">Thực tế</th>
-                <th style="width:95px;">Trọng số (%)</th>
-                <th style="width:95px;">Hoàn thành</th>
-                <th style="width:95px;">Quy đổi</th>
-                <th style="width:125px;">Thao tác</th>
+                <th>Hạng mục KPI</th>
+                <th>Đơn vị</th>
+                <th>Mục tiêu</th>
+                <th>Thực tế</th>
+                <th>Trọng số (%)</th>
+                <th>Hoàn thành</th>
+                <th>Điểm quy đổi</th>
               </tr>
             </thead>
             <tbody id="huongKpiBody"></tbody>
@@ -336,7 +327,7 @@
   </main>
 
   <footer class="footer">
-    <p>© 2026 VOIDO COFFEE ROASTER • Marketing KPI Tracker v2 • Dữ liệu tự động lưu cục bộ (localStorage)</p>
+    <p>© 2026 VOIDO COFFEE ROASTER • Marketing KPI Tracker • Dữ liệu tự động lưu cục bộ (localStorage)</p>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

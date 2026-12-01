@@ -1,13 +1,13 @@
-/* VOIDO COFFEE ROASTER — Marketing KPI Tracker Logic (v2) */
+/* VOIDO COFFEE ROASTER — Marketing KPI Tracker Logic */
 
-const STORAGE_KEY = "voido_kpi_tracker_v3";
+const STORAGE_KEY = "voido_kpi_tracker_v1_weekly";
+let pendingFocusKpiId = null;
 const LOGO_STORAGE_KEY = "voido_custom_logo_v2";
 
 let appData = loadData();
 let currentWeek = "w1";
 let kpiBarChart = null;
 let viewsDoughnutChart = null;
-let pendingFocusKpi = null;
 
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -41,7 +41,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.add("show");
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
+  window._toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
 }
 
 function getRank(score) {
@@ -122,13 +122,13 @@ function renderAll() {
   renderAnh(weekObj);
   renderHuong(weekObj);
 
-  if (pendingFocusKpi) {
-    const inputEl = document.getElementById(`kpi-name-${pendingFocusKpi.memberKey}-${pendingFocusKpi.idx}`);
-    if (inputEl) {
-      inputEl.focus();
-      inputEl.select();
+  if (pendingFocusKpiId) {
+    const el = document.getElementById(pendingFocusKpiId);
+    if (el) {
+      el.focus();
+      el.select();
     }
-    pendingFocusKpi = null;
+    pendingFocusKpiId = null;
   }
 }
 
@@ -140,30 +140,15 @@ function renderOverview(weekObj) {
   const huongScore = calcMemberScore(weekObj.huong.kpis);
   const teamAvg = +((hanhScore + anhScore + huongScore) / 3).toFixed(1);
 
-  const hanhViewsItem = weekObj.hanh.kpis.find(k => k.id === "views15");
-  const anhViewsItem = weekObj.anh.kpis.find(k => k.id === "clipViews15");
-  const hanhViews15 = hanhViewsItem ? hanhViewsItem.actual : 0;
-  const anhViews15 = anhViewsItem ? anhViewsItem.actual : 0;
+  const hanhViews15 = weekObj.hanh.kpis.find(k => k.id === "views15").actual;
+  const anhViews15 = weekObj.anh.kpis.find(k => k.id === "clipViews15").actual;
   const totalViews15 = hanhViews15 + anhViews15;
 
-  const messItem = weekObj.huong.kpis.find(k => k.id === "mess");
-  const leadsItem = weekObj.huong.kpis.find(k => k.id === "leads");
-  const cplItem = weekObj.huong.kpis.find(k => k.id === "cpl");
-  const roasItem = weekObj.huong.kpis.find(k => k.id === "roas");
-  const mess = messItem ? messItem.actual : 0;
-  const leads = leadsItem ? leadsItem.actual : 0;
-  const cpl = cplItem ? cplItem.actual : 0;
-  const roas = roasItem ? roasItem.actual : 0;
+  const mess = weekObj.huong.kpis.find(k => k.id === "mess").actual;
+  const leads = weekObj.huong.kpis.find(k => k.id === "leads").actual;
 
-  const postsItem = weekObj.hanh.kpis.find(k => k.id === "posts");
-  const clipsItem = weekObj.anh.kpis.find(k => k.id === "completed");
-  const postsDone = postsItem ? postsItem.actual : 0;
-  const clipsDone = clipsItem ? clipsItem.actual : 0;
-
-  const customCount =
-    weekObj.hanh.kpis.filter(k => k.custom).length +
-    weekObj.anh.kpis.filter(k => k.custom).length +
-    weekObj.huong.kpis.filter(k => k.custom).length;
+  const postsDone = weekObj.hanh.kpis.find(k => k.id === "posts").actual;
+  const clipsDone = weekObj.anh.kpis.find(k => k.id === "completed").actual;
 
   const cardsHtml = `
     <div class="summary-card">
@@ -179,12 +164,12 @@ function renderOverview(weekObj) {
     <div class="summary-card">
       <div class="label">Hiệu Quả Ads (Mess / Leads)</div>
       <div class="value">${formatNum(mess)} / ${formatNum(leads)}</div>
-      <div class="meta">CPL: ${formatNum(cpl)} VNĐ • ROAS: ${roas}x</div>
+      <div class="meta">CPL: ${formatNum(weekObj.huong.kpis.find(k => k.id === "cpl").actual)} VNĐ</div>
     </div>
     <div class="summary-card">
-      <div class="label">Sản Phẩm & Đầu Việc Tuần</div>
-      <div class="value">${postsDone + clipsDone} SP</div>
-      <div class="meta">${postsDone} bài • ${clipsDone} clip • ${customCount} KPI tuần thêm</div>
+      <div class="label">Sản Phẩm Hoàn Thiện</div>
+      <div class="value">${postsDone + clipsDone}</div>
+      <div class="meta">${postsDone} bài đăng • ${clipsDone} video hoàn thiện</div>
     </div>
   `;
   document.getElementById("overviewCards").innerHTML = cardsHtml;
@@ -194,21 +179,21 @@ function renderOverview(weekObj) {
       tab: "hanh",
       name: "Hồng Hạnh",
       role: "Content Marketing",
-      focus: `${postsDone} bài đăng • ${formatNum(hanhViews15)} điểm Views (×1.5) • ${weekObj.hanh.kpis.length} hạng mục`,
+      focus: `${postsDone} bài đăng • ${formatNum(hanhViews15)} điểm Views (×1.5)`,
       score: hanhScore
     },
     {
       tab: "anh",
       name: "Hồng Anh",
       role: "CTV Edit Video",
-      focus: `${clipsDone} video hoàn thiện • ${formatNum(anhViews15)} điểm Views (×1.5) • ${weekObj.anh.kpis.length} hạng mục`,
+      focus: `${clipsDone} video hoàn thiện • ${formatNum(anhViews15)} điểm Views (×1.5)`,
       score: anhScore
     },
     {
       tab: "huong",
       name: "Thùy Hương",
       role: "Performance Ads",
-      focus: `${mess} Mess • ${leads} Leads • ROAS ${roas}x • ${weekObj.huong.kpis.length} hạng mục`,
+      focus: `${mess} Mess • ${leads} Leads • ROAS ${weekObj.huong.kpis.find(k => k.id === "roas").actual}x`,
       score: huongScore
     }
   ].sort((a, b) => b.score - a.score);
@@ -284,92 +269,51 @@ function renderCharts(hanhScore, anhScore, huongScore, hanhViews15, anhViews15) 
   });
 }
 
-function renderKpiRows(memberKey, kpis, tbodyId, scoreId, rankId, weightBadgeId) {
+function renderKpiRows(memberKey, kpis, tbodyId, scoreId, rankId, weightSumId) {
   const totalScore = calcMemberScore(kpis);
   const rank = getRank(totalScore);
-  const weightSum = +kpis.reduce((s, k) => s + (Number(k.weight) || 0), 0).toFixed(1);
+  const weightSum = kpis.reduce((s, k) => s + (Number(k.weight) || 0), 0);
 
   document.getElementById(scoreId).textContent = `${totalScore}%`;
-  document.getElementById(rankId).textContent = rank.label;
-
-  const badgeEl = document.getElementById(weightBadgeId);
-  if (Math.abs(weightSum - 100) < 0.05) {
-    badgeEl.textContent = `Tổng trọng số: ${weightSum}% ✓`;
-    badgeEl.className = "weight-pill valid";
-  } else {
-    const diff = +(100 - weightSum).toFixed(1);
-    const diffText = diff > 0 ? `thiếu ${diff}%` : `dư ${Math.abs(diff)}%`;
-    badgeEl.textContent = `Tổng trọng số: ${weightSum}% (${diffText})`;
-    badgeEl.className = "weight-pill invalid";
-  }
+  const rankEl = document.getElementById(rankId);
+  rankEl.textContent = rank.label;
+  const wEl = document.getElementById(weightSumId);
+  wEl.textContent = `${weightSum}%`;
+  wEl.style.color = weightSum === 100 ? "var(--success)" : "var(--danger)";
 
   document.getElementById(tbodyId).innerHTML = kpis.map((item, idx) => {
     const res = calcKpiItem(item);
-    const isCustom = Boolean(item.custom);
+    const nameCell = item.custom
+      ? `<div class="custom-kpi-name-wrap">
+          <input id="kpi-name-${memberKey}-${idx}" type="text" class="table-input" value="${escapeHtml(item.name)}" placeholder="Tên đầu mục công việc tuần..." onchange="updateKpiText('${memberKey}', ${idx}, 'name', this.value)" />
+          <button type="button" class="btn-icon-del" title="Xóa đầu mục tuần" onclick="deleteWeeklyKpi('${memberKey}', ${idx})">✕</button>
+        </div>`
+      : `<strong>${item.name}</strong>${item.mode === "lower" ? ' <span class="auto-tag">Thấp hơn là tốt</span>' : ""}`;
 
-    const nameCell = `
-      <div class="kpi-name-cell">
-        <input
-          id="kpi-name-${memberKey}-${idx}"
-          type="text"
-          class="table-input ${isCustom ? "" : "table-input-bold"}"
-          value="${escapeHtml(item.name)}"
-          placeholder="Nhập tên đầu mục công việc tuần..."
-          onchange="updateKpiField('${memberKey}', ${idx}, 'name', this.value)"
-        />
-        ${item.auto ? '<span class="auto-tag">Tự động</span>' : ""}
-        ${isCustom ? '<span class="weekly-tag">Tuần</span>' : ""}
-      </div>
-    `;
-
-    const unitCell = `
-      <input
-        type="text"
-        class="table-input table-input-unit"
-        value="${escapeHtml(item.unit)}"
-        placeholder="Đơn vị"
-        onchange="updateKpiField('${memberKey}', ${idx}, 'unit', this.value)"
-      />
-    `;
-
-    const modeCell = `
-      <select class="table-input" onchange="updateKpiField('${memberKey}', ${idx}, 'mode', this.value)">
-        <option value="higher" ${item.mode !== "lower" ? "selected" : ""}>≥ Mục tiêu</option>
-        <option value="lower" ${item.mode === "lower" ? "selected" : ""}>≤ Mục tiêu</option>
-      </select>
-    `;
+    const unitCell = item.custom
+      ? `<input type="text" class="table-input" style="max-width:85px" value="${escapeHtml(item.unit)}" onchange="updateKpiText('${memberKey}', ${idx}, 'unit', this.value)" />`
+      : item.unit;
 
     const actualCell = item.auto
-      ? `<strong class="highlight-val">${formatNum(item.actual)}</strong>`
+      ? `<strong class="highlight-val">${formatNum(item.actual)}</strong><span class="auto-tag">Tự động</span>`
       : `<input type="number" step="any" class="table-input table-input-num" value="${item.actual}" onchange="updateKpiField('${memberKey}', ${idx}, 'actual', this.value)" />`;
 
-    const actionCell = `
-      <div class="action-cell">
-        <button class="btn btn-ghost btn-xs" title="Nhân bản đầu mục này sang tất cả 4 tuần" onclick="cloneKpiToAllWeeks('${memberKey}', ${idx})">Copy 4 tuần</button>
-        ${isCustom
-          ? `<button class="btn-icon-del" title="Xóa đầu mục tuần" onclick="deleteWeeklyKpi('${memberKey}', ${idx})">✕</button>`
-          : ""}
-      </div>
-    `;
-
     return `
-      <tr class="${isCustom ? "weekly-custom-row" : ""}">
+      <tr>
         <td>${nameCell}</td>
         <td>${unitCell}</td>
-        <td>${modeCell}</td>
         <td><input type="number" step="any" class="table-input table-input-num" value="${item.target}" onchange="updateKpiField('${memberKey}', ${idx}, 'target', this.value)" /></td>
         <td>${actualCell}</td>
         <td><input type="number" step="1" class="table-input table-input-num" value="${item.weight}" onchange="updateKpiField('${memberKey}', ${idx}, 'weight', this.value)" /></td>
         <td><strong>${res.completion}%</strong></td>
         <td><strong class="highlight-val">${res.weightedScore}%</strong></td>
-        <td>${actionCell}</td>
       </tr>
     `;
   }).join("");
 }
 
 function renderHanh(weekObj) {
-  renderKpiRows("hanh", weekObj.hanh.kpis, "hanhKpiBody", "hanhTotalScore", "hanhRankBadge", "hanhWeightBadge");
+  renderKpiRows("hanh", weekObj.hanh.kpis, "hanhKpiBody", "hanhTotalScore", "hanhRankBadge", "hanhWeightSum");
 
   document.getElementById("hanhPostsBody").innerHTML = weekObj.hanh.posts.map((p, idx) => `
     <tr>
@@ -394,7 +338,7 @@ function renderHanh(weekObj) {
 }
 
 function renderAnh(weekObj) {
-  renderKpiRows("anh", weekObj.anh.kpis, "anhKpiBody", "anhTotalScore", "anhRankBadge", "anhWeightBadge");
+  renderKpiRows("anh", weekObj.anh.kpis, "anhKpiBody", "anhTotalScore", "anhRankBadge", "anhWeightSum");
 
   document.getElementById("anhClipsBody").innerHTML = weekObj.anh.clips.map((c, idx) => `
     <tr>
@@ -420,7 +364,7 @@ function renderAnh(weekObj) {
 }
 
 function renderHuong(weekObj) {
-  renderKpiRows("huong", weekObj.huong.kpis, "huongKpiBody", "huongTotalScore", "huongRankBadge", "huongWeightBadge");
+  renderKpiRows("huong", weekObj.huong.kpis, "huongKpiBody", "huongTotalScore", "huongRankBadge", "huongWeightSum");
 
   document.getElementById("huongCampaignsBody").innerHTML = weekObj.huong.campaigns.map((c, idx) => {
     const cpl = c.leads > 0 ? Math.round(c.spend / c.leads) : 0;
@@ -448,86 +392,43 @@ function escapeHtml(str) {
   return String(str || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-/* Handlers quản lý đầu mục KPI hàng tuần */
+/* Handlers cập nhật dữ liệu */
 window.addWeeklyKpi = function(memberKey) {
   const kpis = appData[currentWeek][memberKey].kpis;
   const currentSum = kpis.reduce((s, k) => s + (Number(k.weight) || 0), 0);
-  const suggestedWeight = Math.max(0, Math.round(100 - currentSum));
+  const remainWeight = Math.max(0, Math.round(100 - currentSum));
+  const newIdx = kpis.length;
 
-  const newItem = {
+  kpis.push({
     id: `weekly_${Date.now()}`,
-    name: "Đầu mục công việc tuần mới",
-    unit: "hạng mục",
+    name: "Đầu mục công việc tuần",
+    unit: "việc",
     target: 1,
     actual: 0,
-    weight: suggestedWeight,
+    weight: remainWeight,
     auto: false,
     custom: true,
     mode: "higher"
-  };
+  });
 
-  kpis.push(newItem);
-  pendingFocusKpi = { memberKey, idx: kpis.length - 1 };
+  pendingFocusKpiId = `kpi-name-${memberKey}-${newIdx}`;
   renderAll();
-  showToast("Đã thêm đầu mục KPI tuần mới");
+  showToast("Đã thêm đầu mục KPI công việc tuần");
 };
 
 window.deleteWeeklyKpi = function(memberKey, idx) {
-  const kpis = appData[currentWeek][memberKey].kpis;
-  if (kpis.length <= 1) {
-    showToast("Cần giữ lại ít nhất 1 hạng mục KPI");
-    return;
-  }
-  kpis.splice(idx, 1);
+  appData[currentWeek][memberKey].kpis.splice(idx, 1);
   renderAll();
   showToast("Đã xóa đầu mục KPI tuần");
 };
 
-window.rebalanceWeights = function(memberKey) {
-  const kpis = appData[currentWeek][memberKey].kpis;
-  if (!kpis.length) return;
-  const base = Math.floor(100 / kpis.length);
-  let remainder = 100 - base * kpis.length;
-  kpis.forEach((k) => {
-    k.weight = base + (remainder > 0 ? 1 : 0);
-    if (remainder > 0) remainder--;
-  });
-  renderAll();
-  showToast("Đã cân bằng tổng trọng số về đúng 100%");
-};
-
-window.cloneKpiToAllWeeks = function(memberKey, idx) {
-  const sourceItem = appData[currentWeek][memberKey].kpis[idx];
-  if (!sourceItem) return;
-
-  Object.keys(WEEK_LABELS).forEach((wk) => {
-    if (wk === currentWeek) return;
-    const targetList = appData[wk][memberKey].kpis;
-    const existingIdx = targetList.findIndex(item => item.id === sourceItem.id || item.name === sourceItem.name);
-    if (existingIdx >= 0) {
-      targetList[existingIdx].name = sourceItem.name;
-      targetList[existingIdx].unit = sourceItem.unit;
-      targetList[existingIdx].target = sourceItem.target;
-      targetList[existingIdx].weight = sourceItem.weight;
-      targetList[existingIdx].mode = sourceItem.mode;
-    } else {
-      targetList.push({
-        ...deepClone(sourceItem),
-        actual: sourceItem.auto ? 0 : sourceItem.actual
-      });
-    }
-  });
-
+window.updateKpiText = function(memberKey, idx, field, value) {
+  appData[currentWeek][memberKey].kpis[idx][field] = value;
   saveData();
-  showToast(`Đã sao chép "${sourceItem.name}" sang cả 4 tuần!`);
 };
 
-/* Handlers cập nhật dữ liệu */
 window.updateKpiField = function(memberKey, idx, field, value) {
-  const numericFields = ["target", "actual", "weight"];
-  appData[currentWeek][memberKey].kpis[idx][field] = numericFields.includes(field)
-    ? (Number(value) || 0)
-    : value;
+  appData[currentWeek][memberKey].kpis[idx][field] = Number(value) || 0;
   renderAll();
 };
 
@@ -578,7 +479,7 @@ function exportCSV() {
   const rows = [
     ["VOIDO COFFEE ROASTER — BÁO CÁO KPI MARKETING", WEEK_LABELS[currentWeek]],
     [],
-    ["Nhân sự", "Vị trí", "Loại KPI", "Hạng mục KPI", "Đơn vị", "Chiều đánh giá", "Mục tiêu", "Thực tế", "Trọng số (%)", "Hoàn thành (%)", "Điểm quy đổi (%)"]
+    ["Nhân sự", "Vị trí", "Hạng mục KPI", "Đơn vị", "Mục tiêu", "Thực tế", "Trọng số (%)", "Hoàn thành (%)", "Điểm quy đổi (%)"]
   ];
 
   const memberMeta = [
@@ -590,40 +491,26 @@ function exportCSV() {
   memberMeta.forEach(m => {
     weekObj[m.key].kpis.forEach(item => {
       const res = calcKpiItem(item);
-      const typeLabel = item.custom ? "Đầu việc tuần" : "KPI cố định";
-      const modeLabel = item.mode === "lower" ? "<= Mục tiêu" : ">= Mục tiêu";
-      rows.push([
-        m.name,
-        m.role,
-        typeLabel,
-        item.name,
-        item.unit,
-        modeLabel,
-        item.target,
-        item.actual,
-        item.weight,
-        res.completion,
-        res.weightedScore
-      ]);
+      rows.push([m.name, m.role, item.name, item.unit, item.target, item.actual, item.weight, res.completion, res.weightedScore]);
     });
-    rows.push([m.name, m.role, "", "TỔNG ĐIỂM KPI", "%", "", 100, "", 100, "", calcMemberScore(weekObj[m.key].kpis)]);
+    rows.push([m.name, m.role, "TỔNG ĐIỂM KPI", "%", 100, "", 100, "", calcMemberScore(weekObj[m.key].kpis)]);
     rows.push([]);
   });
 
-  const csvContent = "﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("
-");
+  const csvContent = "﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `VOIDO_KPI_Marketing_${currentWeek}_v2.csv`;
+  a.download = `VOIDO_KPI_Marketing_${currentWeek}.csv`;
   a.click();
   URL.revokeObjectURL(url);
-  showToast("Đã xuất file CSV báo cáo đầy đủ!");
+  showToast("Đã xuất file CSV thành công!");
 }
 
 /* Khởi tạo sự kiện */
 document.addEventListener("DOMContentLoaded", () => {
+  // Khôi phục logo tùy chỉnh nếu người dùng từng tải lên
   const savedLogo = localStorage.getItem(LOGO_STORAGE_KEY);
   if (savedLogo) {
     document.getElementById("brandLogo").src = savedLogo;
