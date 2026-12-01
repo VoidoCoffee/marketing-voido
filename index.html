@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VOIDO COFFEE ROASTER — Marketing KPI Tracker</title>
+  <link rel="icon" type="image/png" href="assets/logo-voido.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <label class="logo-wrapper" title="Nhấn để thay ảnh logo tùy chỉnh">
+          <img id="brandLogo" src="assets/logo-voido.png" alt="VOIDO COFFEE ROASTER Logo" />
+          <input type="file" id="logoUpload" accept="image/*" hidden />
+        </label>
+        <div class="brand-text">
+          <h1>VOIDO COFFEE ROASTER</h1>
+          <p>Marketing Team KPI Tracker • B2B Coffee Roastery</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="control-item">
+          <label for="weekSelector">Kỳ báo cáo:</label>
+          <select id="weekSelector" class="select-input">
+            <option value="w1">Tuần 1 (01/12 - 07/12/2026)</option>
+            <option value="w2">Tuần 2 (08/12 - 14/12/2026)</option>
+            <option value="w3">Tuần 3 (15/12 - 21/12/2026)</option>
+            <option value="w4">Tuần 4 (22/12 - 28/12/2026)</option>
+          </select>
+        </div>
+        <button id="btnExportCSV" class="btn btn-outline" title="Xuất báo cáo tuần ra file CSV chuẩn Excel">
+          Xuất CSV
+        </button>
+        <button id="btnResetWeek" class="btn btn-ghost" title="Khôi phục dữ liệu mẫu cho tuần đang chọn">
+          Reset tuần
+        </button>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Điều hướng nhân sự">
+      <button class="tab-btn active" data-tab="overview">Tổng quan Team</button>
+      <button class="tab-btn" data-tab="hanh">Hồng Hạnh <span>Content</span></button>
+      <button class="tab-btn" data-tab="anh">Hồng Anh <span>CTV Video</span></button>
+      <button class="tab-btn" data-tab="huong">Thùy Hương <span>Performance Ads</span></button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: TỔNG QUAN TEAM -->
+    <section id="tab-overview" class="tab-panel active">
+      <div class="kpi-summary-grid" id="overviewCards"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Bảng Xếp Hạng Hiệu Suất Tuần</h2>
+            <p class="subtitle">Tự động tổng hợp từ trọng số KPI và nhật ký công việc từng thành viên</p>
+          </div>
+          <span class="badge-period" id="currentWeekBadge">Tuần 1</span>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Nhân sự</th>
+                <th>Vị trí</th>
+                <th>Chỉ số trọng tâm</th>
+                <th>Tiến độ KPI</th>
+                <th>Điểm KPI (%)</th>
+                <th>Xếp loại</th>
+                <th>Chi tiết</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboardBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>So Sánh % Hoàn Thành KPI</h3>
+              <p class="subtitle">Mục tiêu chuẩn: 100% (trần tính thưởng 150%)</p>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="kpiBarChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Tỷ Trọng Điểm Views Quy Đổi (× 1.5)</h3>
+              <p class="subtitle">Đóng góp độ phủ giữa Content (Hồng Hạnh) và Video (Hồng Anh)</p>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="viewsDoughnutChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HỒNG HẠNH (CONTENT MARKETING) -->
+    <section id="tab-hanh" class="tab-panel">
+      <div class="member-banner">
+        <div>
+          <span class="role-pill">Content Marketing</span>
+          <h2>Hồng Hạnh</h2>
+          <p>Trọng tâm: Số lượng bài đăng tuần, tổng Views quy đổi (× 1.5), ER%, kịch bản và tiến độ xuất bản.</p>
+        </div>
+        <div class="score-box">
+          <span class="score-label">Tổng điểm KPI</span>
+          <strong class="score-value" id="hanhTotalScore">0%</strong>
+          <span class="score-rank" id="hanhRankBadge">—</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Bảng Chấm Điểm KPI Có Trọng Số</h3>
+            <p class="subtitle">Chỉnh sửa trực tiếp Mục tiêu, Trọng số (%) hoặc Thực tế (các dòng có nhãn Tự động đồng bộ từ Nhật ký bài đăng)</p>
+          </div>
+          <div class="weight-indicator">Tổng trọng số: <strong id="hanhWeightSum">100%</strong></div>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Hạng mục KPI</th>
+                <th>Đơn vị</th>
+                <th>Mục tiêu</th>
+                <th>Thực tế</th>
+                <th>Trọng số (%)</th>
+                <th>Hoàn thành</th>
+                <th>Điểm quy đổi</th>
+              </tr>
+            </thead>
+            <tbody id="hanhKpiBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Nhật Ký Bài Đăng Tuần</h3>
+            <p class="subtitle">Hệ thống tự động cộng số bài "Đã đăng" và nhân hệ số × 1.5 cho tổng Views</p>
+          </div>
+          <button class="btn btn-primary" id="btnAddPost">+ Thêm bài đăng</button>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tiêu đề bài đăng</th>
+                <th>Kênh</th>
+                <th>Ngày đăng</th>
+                <th>Lượt Views</th>
+                <th>Điểm Views (× 1.5)</th>
+                <th>Trạng thái</th>
+                <th>Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="hanhPostsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HỒNG ANH (CTV EDIT VIDEO) -->
+    <section id="tab-anh" class="tab-panel">
+      <div class="member-banner">
+        <div>
+          <span class="role-pill">CTV Edit Video</span>
+          <h2>Hồng Anh</h2>
+          <p>Trọng tâm: Số lượng video edit hoàn thiện, điểm Views từng clip (× 1.5), đúng deadline và tỷ lệ duyệt nhanh.</p>
+        </div>
+        <div class="score-box">
+          <span class="score-label">Tổng điểm KPI</span>
+          <strong class="score-value" id="anhTotalScore">0%</strong>
+          <span class="score-rank" id="anhRankBadge">—</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Bảng Chấm Điểm KPI Có Trọng Số</h3>
+            <p class="subtitle">Video hoàn thiện và Tổng điểm Views (× 1.5) được tự động tính từ bảng Clip-by-Clip bên dưới</p>
+          </div>
+          <div class="weight-indicator">Tổng trọng số: <strong id="anhWeightSum">100%</strong></div>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Hạng mục KPI</th>
+                <th>Đơn vị</th>
+                <th>Mục tiêu</th>
+                <th>Thực tế</th>
+                <th>Trọng số (%)</th>
+                <th>Hoàn thành</th>
+                <th>Điểm quy đổi</th>
+              </tr>
+            </thead>
+            <tbody id="anhKpiBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Theo Dõi Clip-by-Clip</h3>
+            <p class="subtitle">Chỉ các clip ở trạng thái "Hoàn thiện" mới được cộng vào KPI số lượng video hoàn thiện</p>
+          </div>
+          <button class="btn btn-primary" id="btnAddClip">+ Thêm clip</button>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tên Clip / Chủ đề</th>
+                <th>Nền tảng</th>
+                <th>Thời lượng</th>
+                <th>Trạng thái</th>
+                <th>Views thực tế</th>
+                <th>Điểm Views (× 1.5)</th>
+                <th>Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="anhClipsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: THÙY HƯƠNG (PERFORMANCE ADS) -->
+    <section id="tab-huong" class="tab-panel">
+      <div class="member-banner">
+        <div>
+          <span class="role-pill">Performance Marketing</span>
+          <h2>Thùy Hương</h2>
+          <p>Trọng tâm: Lượng Mess, Leads B2B, tối ưu CPL (thấp hơn mục tiêu là tốt), ROAS và CTR trung bình.</p>
+        </div>
+        <div class="score-box">
+          <span class="score-label">Tổng điểm KPI</span>
+          <strong class="score-value" id="huongTotalScore">0%</strong>
+          <span class="score-rank" id="huongRankBadge">—</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Bảng Chấm Điểm KPI Có Trọng Số</h3>
+            <p class="subtitle">Toàn bộ chỉ số thực tế đồng bộ trực tiếp từ Bảng Chiến Dịch Ads bên dưới</p>
+          </div>
+          <div class="weight-indicator">Tổng trọng số: <strong id="huongWeightSum">100%</strong></div>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Hạng mục KPI</th>
+                <th>Đơn vị</th>
+                <th>Mục tiêu</th>
+                <th>Thực tế</th>
+                <th>Trọng số (%)</th>
+                <th>Hoàn thành</th>
+                <th>Điểm quy đổi</th>
+              </tr>
+            </thead>
+            <tbody id="huongKpiBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Bảng Theo Dõi Chiến Dịch Ads</h3>
+            <p class="subtitle">Nhập Ngân sách, Doanh thu ước tính, Mess, Leads và CTR để tự động tính CPL & ROAS</p>
+          </div>
+          <button class="btn btn-primary" id="btnAddCampaign">+ Thêm chiến dịch</button>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tên chiến dịch</th>
+                <th>Kênh Ads</th>
+                <th>Chi phí (VNĐ)</th>
+                <th>Doanh thu (VNĐ)</th>
+                <th>Mess</th>
+                <th>Leads</th>
+                <th>CPL (VNĐ)</th>
+                <th>CTR (%)</th>
+                <th>Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="huongCampaignsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>© 2026 VOIDO COFFEE ROASTER • Marketing KPI Tracker • Dữ liệu tự động lưu cục bộ (localStorage)</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
