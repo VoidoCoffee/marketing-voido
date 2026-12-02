@@ -1,44 +1,45 @@
-# VOIDO COFFEE ROASTER — Marketing KPI Tracker
+# VOIDO COFFEE ROASTER — Marketing KPI Tracker (Đồng bộ 2 chiều Google Sheets)
 
-Ứng dụng web theo dõi và chấm điểm KPI hàng tuần cho team Marketing của **VOIDO COFFEE ROASTER**, thiết kế theo bộ nhận diện thương hiệu tông đỏ `#A30000` và font **Montserrat**.
+Hệ thống quản trị và theo dõi KPI cho team Marketing của **VOIDO COFFEE ROASTER**, kết nối đồng bộ dữ liệu hai chiều giữa:
+- **Google Sheet (`VOIDO MARKETING - KPI TRACKING`):** Đóng vai trò **Database của Quản lý** để tùy chỉnh mục tiêu KPI, trọng số (%), bổ sung đầu mục công việc và quản lý danh sách/phân quyền thành viên.
+- **Web App (`marketing-voido.netlify.app`):** Giao diện trực quan để **Thành viên trong team** đăng nhập bằng Email và tương tác nhập liệu công việc hàng ngày (tự động đẩy dữ liệu về Google Sheet).
 
-## Tính năng chính
-
-- **Tổng quan Team:** Thẻ chỉ số tổng hợp, bảng xếp hạng hiệu suất theo tuần và 2 biểu đồ trực quan (Chart.js) tự động cập nhật theo toàn bộ thành viên trong team.
-- **Thêm đầu mục KPI công việc tuần (`+ Thêm đầu mục KPI`):**
-  - Tự động định dạng **in đậm (`bold`)** đồng bộ với các hạng mục KPI phía trên.
-  - Tự động tính toán và **chia lại phần trăm tỷ trọng (`%`)** theo tỷ lệ phù hợp để tổng luôn đạt chuẩn **100%** khi thêm mới, xóa hoặc chỉnh sửa trực tiếp trọng số.
-- **Thêm thành viên & Làm việc chung đa tài khoản (`+ Thành viên`, `Tài khoản`, `Đồng bộ Team`):**
-  - Thêm thành viên mới với đầy đủ thông tin (Họ tên, Vị trí, Email/Tài khoản, Phân quyền Quản lý/Thành viên, Bộ KPI khởi tạo).
-  - Chuyển đổi nhanh giữa các tài khoản với phân quyền chỉnh sửa rõ ràng.
-  - Đồng bộ tức thì giữa các tab trình duyệt và hỗ trợ xuất/gộp dữ liệu `.json` giữa nhiều máy/tài khoản khác nhau.
-- **Theo dõi chuyên sâu từng vị trí:** Content Marketing (Bài đăng, Views × 1.5, ER%, Kịch bản), CTV Edit Video (Video hoàn thiện, Views clip × 1.5, Deadline), Performance Ads (Mess, Leads, CPL ≤ mục tiêu, ROAS, CTR%).
-- **Xuất báo cáo CSV:** Xuất đầy đủ bảng KPI của tất cả thành viên ra file CSV chuẩn UTF-8 BOM cho Excel.
-
-## Cấu trúc thư mục
+## Cấu trúc thư mục Repository
 
 ```text
 voido-marketing-kpi-tracker/
-├── index.html          # Giao diện chính & modal quản lý thành viên / đồng bộ
+├── index.html                  # Giao diện chính của Web App
 ├── css/
-│   └── style.css       # Bộ nhận diện VOIDO (#A30000, Montserrat)
+│   └── style.css               # Bộ nhận diện thương hiệu VOIDO (#A30000, Montserrat)
 ├── js/
-│   ├── data.js         # Dữ liệu mẫu & bộ khuôn mẫu KPI theo vị trí
-│   └── app.js          # Logic tự chia tỷ trọng 100%, đa tài khoản, đồng bộ & CSV
+│   ├── data.js                 # Cấu hình URL kết nối Google Sheet & dữ liệu mẫu
+│   └── app.js                  # Logic đồng bộ 2 chiều (Pull/Push), phân quyền Email & tính KPI
+├── google-apps-script/
+│   └── Code.gs                 # Mã nguồn cầu nối API chạy trên Google Sheets Apps Script
 ├── assets/
-│   └── logo-voido.png  # Logo chính thức VOIDO COFFEE ROASTER
+│   └── logo-voido.png          # Logo chính thức VOIDO COFFEE ROASTER
+├── netlify.toml                # Cấu hình deploy tối ưu trên Netlify
 ├── .gitignore
 ├── LICENSE
 └── README.md
 ```
 
-## Hướng dẫn cập nhật lên GitHub
+## Hướng dẫn kích hoạt đồng bộ 2 chiều Google Sheet ↔ Web App
 
-1. Giải nén file `voido-marketing-kpi-tracker-github-v4.zip`.
-2. Mở Repository của bạn trên GitHub → chọn **Add file** → **Upload files** → kéo toàn bộ các file/thư mục bên trong `voido-marketing-kpi-tracker/` thả vào để ghi đè phiên bản cũ → nhấn **Commit changes**.
-3. Hoặc dùng Git CLI:
-```bash
-git add .
-git commit -m "Update: Auto-bold & auto-rebalance KPI weights + multi-account team members"
-git push origin main
-```
+### Bước 1: Cài đặt cầu nối trên Google Sheet
+1. Mở file Google Sheet **VOIDO MARKETING - KPI TRACKING**.
+2. Trên thanh menu chọn **Tiện ích mở rộng (Extensions)** → **Apps Script**.
+3. Xóa mã mặc định trong `Code.gs` và dán toàn bộ nội dung file `google-apps-script/Code.gs` vào, sau đó nhấn **Lưu (Ctrl + S)**.
+4. Nhấn **Triển khai (Deploy)** → **Tùy chọn triển khai mới (New deployment)**:
+   - Chọn loại: **Ứng dụng web (Web app)**.
+   - **Thực thi dưới dạng (Execute as):** `Tôi (Me)`.
+   - **Người có quyền truy cập (Who has access):** `Bất kỳ ai (Anyone)`.
+5. Nhấn **Triển khai (Deploy)**, cấp quyền truy cập và **Sao chép URL ứng dụng web** (có dạng `https://script.google.com/macros/s/.../exec`).
+
+### Bước 2: Gắn URL kết nối vào Web App & Đẩy lên GitHub
+1. Mở file `js/data.js`, dán URL vừa sao chép vào dòng:
+   ```js
+   const DEFAULT_SHEET_SYNC_URL = "https://script.google.com/macros/s/.../exec";
+   ```
+   *(Hoặc dán trực tiếp trên giao diện Web App tại nút **Kết nối Sheet & Team** → **Lưu & Kéo từ Sheet**).*
+2. Đẩy toàn bộ các file trong thư mục này lên Repository GitHub của bạn (`git add . && git commit -m "Add 2-way Google Sheets sync" && git push`). Netlify (`marketing-voido.netlify.app`) sẽ tự động cập nhật bản mới trong ~30 giây.
