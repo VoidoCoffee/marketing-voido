@@ -1,44 +1,29 @@
-# VOIDO COFFEE ROASTER — Marketing KPI Tracker
+# VOIDO COFFEE ROASTER — Marketing KPI Tracker (V3 Structure + Email Sync)
 
-Ứng dụng web theo dõi và chấm điểm KPI hàng tuần cho team Marketing của **VOIDO COFFEE ROASTER**, thiết kế theo bộ nhận diện thương hiệu tông đỏ `#A30000` và font **Montserrat**.
+Ứng dụng web theo dõi và chấm điểm KPI hàng tuần cho team Marketing của **VOIDO COFFEE ROASTER**, giữ nguyên cấu trúc giao diện chuẩn V3 (tông đỏ `#A30000`, font **Montserrat**) và bổ sung các tính năng cộng tác & đồng bộ linh hoạt:
 
-## Tính năng chính
+## Các tính năng cập nhật
 
-- **Tổng quan Team:** Thẻ chỉ số tổng hợp, bảng xếp hạng hiệu suất theo tuần và 2 biểu đồ trực quan (Chart.js) tự động cập nhật theo toàn bộ thành viên trong team.
-- **Thêm đầu mục KPI công việc tuần (`+ Thêm đầu mục KPI`):**
-  - Tự động định dạng **in đậm (`bold`)** đồng bộ với các hạng mục KPI phía trên.
-  - Tự động tính toán và **chia lại phần trăm tỷ trọng (`%`)** theo tỷ lệ phù hợp để tổng luôn đạt chuẩn **100%** khi thêm mới, xóa hoặc chỉnh sửa trực tiếp trọng số.
-- **Thêm thành viên & Làm việc chung đa tài khoản (`+ Thành viên`, `Tài khoản`, `Đồng bộ Team`):**
-  - Thêm thành viên mới với đầy đủ thông tin (Họ tên, Vị trí, Email/Tài khoản, Phân quyền Quản lý/Thành viên, Bộ KPI khởi tạo).
-  - Chuyển đổi nhanh giữa các tài khoản với phân quyền chỉnh sửa rõ ràng.
-  - Đồng bộ tức thì giữa các tab trình duyệt và hỗ trợ xuất/gộp dữ liệu `.json` giữa nhiều máy/tài khoản khác nhau.
-- **Theo dõi chuyên sâu từng vị trí:** Content Marketing (Bài đăng, Views × 1.5, ER%, Kịch bản), CTV Edit Video (Video hoàn thiện, Views clip × 1.5, Deadline), Performance Ads (Mess, Leads, CPL ≤ mục tiêu, ROAS, CTR%).
-- **Xuất báo cáo CSV:** Xuất đầy đủ bảng KPI của tất cả thành viên ra file CSV chuẩn UTF-8 BOM cho Excel.
+1. **Đăng nhập bằng Email & Chia sẻ thành viên tương tự Google Sheets:**
+   - Nhấn vào thẻ tài khoản Email ở góc trên bên phải để đăng nhập/chuyển đổi email (`admin@voidocoffee.vn`, `hanh.content@voidocoffee.vn`, `anh.video@voidocoffee.vn`, `huong.ads@voidocoffee.vn` hoặc email mới).
+   - Nhấn **`Chia sẻ & Thành viên`** để thêm thành viên mới bằng email, cấp quyền (`Chủ sở hữu`, `Quản lý`, `Người chỉnh sửa`, `Người xem`), tự động sinh tab riêng cho thành viên mới, sao chép liên kết đồng bộ (`#sync=...`) và tự động cập nhật thời gian thực giữa nhiều tab trình duyệt.
+2. **Cơ chế thêm Task KPI phía trên & chia nhỏ đầu mục đồng bộ phía dưới:**
+   - Ở **Bảng Chấm Điểm KPI Có Trọng Số** (phía trên): Nhấn **`+ Thêm đầu mục KPI`** để thêm task mới (tự động định dạng **in đậm** và tự chia lại phần trăm tỷ trọng về đúng **100%**).
+   - Nhấn **`+ Chia nhỏ`** ngay trên từng Task KPI (hoặc chọn cột **`Thuộc Task KPI`** ở bảng chi tiết phía dưới) để tạo các đầu mục con; khi các đầu mục con hoàn thành, chỉ số **Thực tế** của Task KPI phía trên tự động cập nhật đồng bộ.
 
 ## Cấu trúc thư mục
 
 ```text
 voido-marketing-kpi-tracker/
-├── index.html          # Giao diện chính & modal quản lý thành viên / đồng bộ
+├── index.html          # Giao diện chuẩn V3 + modal Đăng nhập Email & Chia sẻ thành viên
 ├── css/
 │   └── style.css       # Bộ nhận diện VOIDO (#A30000, Montserrat)
 ├── js/
-│   ├── data.js         # Dữ liệu mẫu & bộ khuôn mẫu KPI theo vị trí
-│   └── app.js          # Logic tự chia tỷ trọng 100%, đa tài khoản, đồng bộ & CSV
+│   ├── data.js         # Dữ liệu mẫu, cấu hình chủ sở hữu & bộ KPI mặc định
+│   └── app.js          # Logic phân quyền Email, đồng bộ đa tab/link & đồng bộ Task KPI
 ├── assets/
 │   └── logo-voido.png  # Logo chính thức VOIDO COFFEE ROASTER
 ├── .gitignore
 ├── LICENSE
 └── README.md
-```
-
-## Hướng dẫn cập nhật lên GitHub
-
-1. Giải nén file `voido-marketing-kpi-tracker-github-v4.zip`.
-2. Mở Repository của bạn trên GitHub → chọn **Add file** → **Upload files** → kéo toàn bộ các file/thư mục bên trong `voido-marketing-kpi-tracker/` thả vào để ghi đè phiên bản cũ → nhấn **Commit changes**.
-3. Hoặc dùng Git CLI:
-```bash
-git add .
-git commit -m "Update: Auto-bold & auto-rebalance KPI weights + multi-account team members"
-git push origin main
 ```
