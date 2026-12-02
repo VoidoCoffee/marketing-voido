@@ -26,14 +26,13 @@
       </div>
 
       <div class="topbar-controls">
-        <div class="control-item">
-          <label for="accountSelector">Tài khoản:</label>
-          <select id="accountSelector" class="select-input" title="Chọn tài khoản làm việc"></select>
-        </div>
+        <span id="syncStatusBadge" class="sync-status-pill" title="Trạng thái lưu và đồng bộ dữ liệu">
+          ● Đã đồng bộ
+        </span>
 
         <div class="control-item">
           <label for="weekSelector">Kỳ báo cáo:</label>
-          <select id="weekSelector" class="select-input">
+          <select id="weekSelector" class="select-input" onchange="handleWeekChange(this.value)">
             <option value="w1">Tuần 1 (01/12 - 07/12/2026)</option>
             <option value="w2">Tuần 2 (08/12 - 14/12/2026)</option>
             <option value="w3">Tuần 3 (15/12 - 21/12/2026)</option>
@@ -41,17 +40,24 @@
           </select>
         </div>
 
-        <button id="btnOpenAddMember" class="btn btn-primary" title="Thêm thành viên mới vào team Marketing">
-          + Thành viên
+        <button type="button" id="btnOpenShare" class="btn btn-primary" onclick="openShareModal()" title="Chia sẻ quyền truy cập, thêm thành viên bằng email và đồng bộ">
+          Chia sẻ &amp; Thành viên
         </button>
-        <button id="btnOpenSync" class="btn btn-outline" title="Đồng bộ & gộp dữ liệu làm việc chung giữa nhiều tài khoản">
-          Đồng bộ Team
-        </button>
-        <button id="btnExportCSV" class="btn btn-outline" title="Xuất báo cáo tuần ra file CSV chuẩn Excel">
+
+        <button type="button" id="btnExportCSV" class="btn btn-outline" onclick="exportCSV()" title="Xuất báo cáo tuần ra file CSV chuẩn Excel">
           Xuất CSV
         </button>
-        <button id="btnResetWeek" class="btn btn-ghost" title="Khôi phục dữ liệu mẫu cho tuần đang chọn">
+
+        <button type="button" id="btnResetWeek" class="btn btn-ghost" onclick="resetCurrentWeek()" title="Khôi phục dữ liệu mẫu cho tuần đang chọn">
           Reset tuần
+        </button>
+
+        <button type="button" id="btnUserAccount" class="account-pill-btn" onclick="openLoginModal()" title="Đăng nhập / Đổi tài khoản Email">
+          <span class="avatar-circle" id="currentUserAvatar">Q</span>
+          <span class="account-pill-info">
+            <strong id="currentUserEmail">admin@voidocoffee.vn</strong>
+            <small id="currentUserRoleLabel">Chủ sở hữu</small>
+          </span>
         </button>
       </div>
     </div>
@@ -68,11 +74,9 @@
         <div class="card-header">
           <div>
             <h2>Bảng Xếp Hạng Hiệu Suất Tuần</h2>
-            <p class="subtitle">Tự động tổng hợp từ trọng số KPI và nhật ký công việc của tất cả thành viên</p>
+            <p class="subtitle">Tự động tổng hợp từ trọng số KPI và nhật ký công việc từng thành viên</p>
           </div>
-          <div class="kpi-header-actions">
-            <span class="badge-period" id="currentWeekBadge">Tuần 1</span>
-          </div>
+          <span class="badge-period" id="currentWeekBadge">Tuần 1</span>
         </div>
         <div class="table-responsive">
           <table class="data-table">
@@ -109,7 +113,7 @@
           <div class="card-header">
             <div>
               <h3>Tỷ Trọng Điểm Views Quy Đổi (× 1.5)</h3>
-              <p class="subtitle">Đóng góp độ phủ từ các thành viên sản xuất nội dung & video</p>
+              <p class="subtitle">Đóng góp độ phủ giữa Content và Video trong team</p>
             </div>
           </div>
           <div class="chart-box">
@@ -119,97 +123,119 @@
       </div>
     </section>
 
-    <!-- DYNAMIC MEMBER PANELS -->
+    <!-- DYNAMIC MEMBER TABS (Cấu trúc chuẩn V3 cho từng thành viên) -->
     <div id="memberPanelsContainer"></div>
   </main>
 
-  <!-- MODAL: THÊM THÀNH VIÊN MỚI -->
-  <div id="modalAddMember" class="modal-backdrop" aria-hidden="true">
+  <!-- MODAL 1: LOGIN BẰNG EMAIL (Cơ chế tương tự Google Sheets) -->
+  <div id="modalLogin" class="modal-backdrop" aria-hidden="true" onclick="if(event.target===this) closeModal('modalLogin')">
     <div class="modal-card">
       <div class="modal-header">
         <div>
-          <h3>Thêm Thành Viên Mới</h3>
-          <p class="subtitle">Tạo không gian theo dõi KPI & tài khoản làm việc chung cho nhân sự mới</p>
+          <h3>Đăng Nhập Bằng Email</h3>
+          <p class="subtitle">Xác thực tài khoản email để chỉnh sửa hoặc xem dữ liệu theo phân quyền được cấp</p>
         </div>
-        <button type="button" class="btn-icon-del" onclick="closeModal('modalAddMember')">✕</button>
+        <button type="button" class="btn-icon-del" onclick="closeModal('modalLogin')">✕</button>
       </div>
-      <form id="formAddMember" class="modal-form">
-        <div class="form-grid">
-          <div class="form-group">
-            <label for="memberNameInput">Họ và tên *</label>
-            <input type="text" id="memberNameInput" class="table-input" placeholder="Ví dụ: Minh Quân" required />
-          </div>
-          <div class="form-group">
-            <label for="memberRoleInput">Vị trí / Chức danh *</label>
-            <input type="text" id="memberRoleInput" class="table-input" placeholder="Ví dụ: Social Media / Seeding" required />
-          </div>
-          <div class="form-group">
-            <label for="memberEmailInput">Tài khoản / Email làm việc *</label>
-            <input type="text" id="memberEmailInput" class="table-input" placeholder="quan@voidocoffee.vn" required />
-          </div>
-          <div class="form-group">
-            <label for="memberPermInput">Quyền hạn tài khoản</label>
-            <select id="memberPermInput" class="table-input">
-              <option value="member">Thành viên (Chỉnh sửa KPI & nhật ký của mình)</option>
-              <option value="admin">Quản lý (Toàn quyền chỉnh sửa cả team)</option>
-            </select>
-          </div>
-        </div>
 
-        <div class="form-group" style="margin-top:12px;">
-          <label for="memberTemplateInput">Bộ KPI & Nhật ký khởi tạo</label>
-          <select id="memberTemplateInput" class="table-input">
-            <option value="content">Content Marketing (Bài đăng tuần, Views × 1.5, ER%, Kịch bản)</option>
-            <option value="video">Video Editor (Video hoàn thiện, Views clip × 1.5, Deadline)</option>
-            <option value="ads">Performance Ads (Mess, Leads, CPL ≤ mục tiêu, ROAS, CTR%)</option>
-            <option value="general">Marketing Tổng hợp (Đầu việc tuần, Đúng hạn, Chất lượng)</option>
-          </select>
+      <form id="formEmailLogin" class="modal-form" onsubmit="handleEmailLoginSubmit(event)">
+        <div class="form-group">
+          <label for="loginEmailInput">Địa chỉ Email làm việc *</label>
+          <input type="email" id="loginEmailInput" class="table-input" placeholder="ten.nhanvien@voidocoffee.vn" required />
         </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" onclick="closeModal('modalAddMember')">Hủy</button>
-          <button type="submit" class="btn btn-primary">Tạo thành viên</button>
+        <div class="form-group" style="margin-top:10px;">
+          <label for="loginNameInput">Tên hiển thị (nếu đăng nhập lần đầu)</label>
+          <input type="text" id="loginNameInput" class="table-input" placeholder="Ví dụ: Nguyễn Văn A" />
+        </div>
+        <div class="modal-footer" style="margin-top:14px; padding-top:12px;">
+          <button type="submit" class="btn btn-primary" style="width:100%;">Tiếp tục với Email này</button>
         </div>
       </form>
+
+      <div class="quick-accounts-box">
+        <span class="quick-accounts-title">Tài khoản trong danh sách chia sẻ (nhấn để chuyển nhanh):</span>
+        <div id="quickAccountList" class="quick-account-list"></div>
+      </div>
     </div>
   </div>
 
-  <!-- MODAL: ĐỒNG BỘ & GỘP DỮ LIỆU NHIỀU TÀI KHOẢN -->
-  <div id="modalSync" class="modal-backdrop" aria-hidden="true">
+  <!-- MODAL 2: CHIA SẺ, THÊM THÀNH VIÊN & ĐỒNG BỘ (Cơ chế giống Google Sheets) -->
+  <div id="modalShare" class="modal-backdrop" aria-hidden="true" onclick="if(event.target===this) closeModal('modalShare')">
     <div class="modal-card modal-card-lg">
       <div class="modal-header">
         <div>
-          <h3>Đồng Bộ Dữ Liệu Làm Việc Chung</h3>
-          <p class="subtitle">Chia sẻ và gộp tiến độ KPI giữa nhiều tài khoản / thiết bị khác nhau</p>
+          <h3>Chia Sẻ &amp; Đồng Bộ Thành Viên</h3>
+          <p class="subtitle">Thêm thành viên bằng email, phân quyền chỉnh sửa và đồng bộ dữ liệu thời gian thực</p>
         </div>
-        <button type="button" class="btn-icon-del" onclick="closeModal('modalSync')">✕</button>
+        <button type="button" class="btn-icon-del" onclick="closeModal('modalShare')">✕</button>
       </div>
 
-      <div class="sync-section">
-        <h4>1. Xuất gói dữ liệu hiện tại để gửi cho thành viên / quản lý</h4>
-        <div class="sync-actions">
-          <button type="button" class="btn btn-primary btn-sm" id="btnCopySyncCode">Sao chép mã đồng bộ</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btnDownloadSyncFile">Tải file đồng bộ (.json)</button>
+      <!-- Thêm người dùng mới qua Email -->
+      <form id="formAddMember" class="share-add-box" onsubmit="handleAddMemberSubmit(event)">
+        <div class="share-form-row">
+          <input type="email" id="memberEmailInput" class="table-input" placeholder="Nhập email thành viên (vd: quan@voidocoffee.vn)" required />
+          <input type="text" id="memberNameInput" class="table-input" placeholder="Họ tên (vd: Minh Quân)" required />
         </div>
+        <div class="share-form-row" style="margin-top:8px;">
+          <input type="text" id="memberRoleInput" class="table-input" placeholder="Vị trí (vd: Social Media)" required />
+          <select id="memberTemplateInput" class="table-input" title="Chọn bộ KPI khởi tạo">
+            <option value="content">Mẫu KPI: Content Marketing</option>
+            <option value="video">Mẫu KPI: CTV Edit Video</option>
+            <option value="ads">Mẫu KPI: Performance Ads</option>
+            <option value="general">Mẫu KPI: Marketing Tổng hợp</option>
+          </select>
+          <select id="memberPermInput" class="table-input" title="Quyền truy cập">
+            <option value="editor">Người chỉnh sửa</option>
+            <option value="admin">Quản lý (Toàn quyền)</option>
+            <option value="viewer">Người xem</option>
+          </select>
+          <button type="submit" class="btn btn-primary" id="btnSubmitAddMember">+ Thêm</button>
+        </div>
+      </form>
+
+      <!-- Danh sách người có quyền truy cập -->
+      <div class="share-section">
+        <h4>Người có quyền truy cập</h4>
+        <div id="accessPeopleList" class="access-people-list"></div>
       </div>
 
-      <div class="sync-section">
-        <h4>2. Nhập & Gộp dữ liệu từ tài khoản khác</h4>
-        <p class="subtitle" style="margin-bottom:8px;">Dán mã đồng bộ JSON hoặc chọn file <code>.json</code> từ đồng nghiệp. Hệ thống sẽ tự động gộp thành viên mới và cập nhật số liệu từng nhân sự.</p>
-        <textarea id="syncImportText" class="sync-textarea" rows="5" placeholder='Dán chuỗi JSON đồng bộ vào đây...'></textarea>
-        <div class="sync-actions" style="margin-top:10px;">
-          <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-            Chọn file .json
-            <input type="file" id="syncFileInput" accept=".json,application/json" hidden />
+      <!-- Quyền truy cập chung & Đồng bộ liên kết / Google Apps Script -->
+      <div class="share-section">
+        <h4>Quyền truy cập chung &amp; Đồng bộ giữa các thiết bị</h4>
+        <div class="general-access-row">
+          <div>
+            <strong style="font-size:0.84rem;">Chế độ chia sẻ liên kết</strong>
+            <p class="subtitle">Cho phép đồng nghiệp mở link chia sẻ để đồng bộ toàn bộ thành viên &amp; số liệu KPI</p>
+          </div>
+          <select id="generalAccessSelect" class="select-input" onchange="handleGeneralAccessChange(this.value)">
+            <option value="restricted">Chỉ thành viên được thêm</option>
+            <option value="link_edit">Bất kỳ ai có liên kết đều có thể chỉnh sửa</option>
+            <option value="link_view">Bất kỳ ai có liên kết đều có thể xem</option>
+          </select>
+        </div>
+
+        <div class="sync-actions-bar">
+          <button type="button" class="btn btn-outline btn-sm" onclick="copyShareLink()">Sao chép đường liên kết đồng bộ</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="downloadSyncJson()">Tải file đồng bộ (.json)</button>
+          <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
+            Nạp file .json
+            <input type="file" id="syncJsonFileInput" accept=".json,application/json" hidden />
           </label>
-          <button type="button" class="btn btn-primary btn-sm" id="btnMergeSyncData">Gộp dữ liệu vào bảng</button>
         </div>
+
+        <details class="cloud-endpoint-details">
+          <summary>Tùy chọn: Kết nối Google Sheets Web App URL (đồng bộ tự động qua Internet)</summary>
+          <div class="share-form-row" style="margin-top:8px;">
+            <input type="url" id="cloudSyncUrlInput" class="table-input" placeholder="https://script.google.com/macros/s/.../exec" />
+            <button type="button" class="btn btn-primary btn-sm" onclick="saveAndPullCloudUrl()">Lưu &amp; Kéo dữ liệu</button>
+          </div>
+        </details>
       </div>
     </div>
   </div>
 
   <footer class="footer">
-    <p>© 2026 VOIDO COFFEE ROASTER • Marketing KPI Tracker • Hỗ trợ đa tài khoản & tự động chia tỷ trọng 100%</p>
+    <p>© 2026 VOIDO COFFEE ROASTER • Marketing KPI Tracker • Dữ liệu tự động lưu &amp; đồng bộ theo tài khoản Email</p>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
