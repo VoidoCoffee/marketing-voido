@@ -1,0 +1,1676 @@
+/* VOIDO COFFEE ROASTER — Marketing KPI Tracker Logic (V3 Structure + Email Sync + Google Sheets Cloud Sync) */
+
+const STORAGE_KEY = "voido_kpi_tracker_v6";
+const LOGIN_EMAIL_KEY = "voido_logged_in_email_v6";
+const LOGIN_NAME_KEY = "voido_logged_in_name_v6";
+const LOGO_STORAGE_KEY = "voido_custom_logo_v2";
+const BROADCAST_CHANNEL_NAME = "voido_kpi_google_sheet_sync";
+const DEFAULT_CLOUD_SYNC_URL = "https://script.google.com/macros/s/AKfycbx_r2j-plht67hYia7kZvWfcSVMjp7c2hbwtx51V1PPOHoQmINFneusZjDJNSA4PBHSXg/exec";
+
+let appState = loadInitialOrSharedState();
+let currentWeek = "w1";
+let activeTab = "overview";
+let currentUserEmail = (localStorage.getItem(LOGIN_EMAIL_KEY) || OWNER_ACCOUNT.email).toLowerCase();
+let currentUserName = localStorage.getItem(LOGIN_NAME_KEY) || OWNER_ACCOUNT.name;
+let pendingFocusId = null;
+let kpiBarChart = null;
+let viewsDoughnutChart = null;
+let syncChannel = null;
+let cloudPushTimer = null;
+let isSyncingCloud = false;
+
+if ("BroadcastChannel" in window) {
+  syncChannel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
+  syncChannel.onmessage = (event) => {
+    if (event.data && event.data.type === "SHEET_SYNC_UPDATE") {
+      appState = event.data.state;
+      updateSyncBadge("● Đã đồng bộ trực tiếp");
+      renderAll(false);
+    }
+  };
+}
+
+window.addEventListener("storage", (e) => {
+  if (e.key === STORAGE_KEY && e.newValue) {
+    try {
+      appState = JSON.parse(e.newValue);
+      updateSyncBadge("● Đã đồng bộ tab khác");
+      renderAll(false);
+    } catch (_) {}
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    closeModal("modalLogin");
+    closeModal("modalShare");
+  }
+});
+
+function getActiveCloudUrl() {
+  return (appState && appState.cloudSyncUrl) || DEFAULT_CLOUD_SYNC_URL;
+}
+
+function deepClone(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function encodeSharePayload(obj) {
+  const json = JSON.stringify(obj);
+  const bytes = new TextEncoder().encode(json);
+  let bin = "";
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+}
+
+function decodeSharePayload(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const json = new TextDecoder().decode(bytes);
+  return JSON.parse(json);
+}
+
+function loadInitialOrSharedState() {
+  let state = null;
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("voido_kpi_tracker_v5");
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && Array.isArray(parsed.members) && parsed.weeks) {
+        state = parsed;
+      }
+    }
+  } catch (e) {
+    console.warn("Không thể đọc localStorage:", e);
+  }
+  if (!state) state = createInitialState();
+  if (!state.cloudSyncUrl) state.cloudSyncUrl = DEFAULT_CLOUD_SYNC_URL;
+
+  // Kiểm tra link chia sẻ (#sync=...)
+  try {
+    const hash = window.location.hash || "";
+    if (hash.startsWith("#sync=")) {
+      const encoded = decodeURIComponent(hash.slice(6));
+      const sharedState = decodeSharePayload(encoded);
+      if (sharedState && Array.isArray(sharedState.members) && sharedState.weeks) {
+        state = mergeTwoStates(state, sharedState);
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+        setTimeout(() => showToast("Đã đồng bộ dữ liệu thành viên từ liên kết chia sẻ!"), 400);
+      }
+    }
+  } catch (err) {
+    console.warn("Không thể giải mã link chia sẻ:", err);
+  }
+  return state;
+}
+
+function mergeTwoStates(localSt, remoteSt) {
+  const merged = deepClone(localSt);
+  if (remoteSt.generalAccess) merged.generalAccess = remoteSt.generalAccess;
+  merged.cloudSyncUrl = remoteSt.cloudSyncUrl || localSt.cloudSyncUrl || DEFAULT_CLOUD_SYNC_URL;
+
+  remoteSt.members.forEach(rm => {
+    const idx = merged.members.findIndex(m => m.id === rm.id || m.email.toLowerCase() === rm.email.toLowerCase());
+    if (idx === -1) {
+      merged.members.push(deepClone(rm));
+    } else {
+      merged.members[idx] = { ...merged.members[idx], ...deepClone(rm) };
+    }
+  });
+
+  Object.keys(WEEK_LABELS).forEach(wk => {
+    if (!merged.weeks[wk]) merged.weeks[wk] = {};
+    const rWeek = remoteSt.weeks[wk] || {};
+    merged.members.forEach(m => {
+      if (rWeek[m.id]) {
+        merged.weeks[wk][m.id] = deepClone(rWeek[m.id]);
+      } else if (!merged.weeks[wk][m.id]) {
+        merged.weeks[wk][m.id] = createMemberWeekData(m.template, 0);
+      }
+    });
+  });
+
+  merged.updatedAt = remoteSt.updatedAt || new Date().toISOString();
+  return merged;
+}
+
+function updateSyncBadge(text) {
+  const badge = document.getElementById("syncStatusBadge");
+  if (badge) badge.textContent = text;
+}
+
+function saveLocalOnly() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+  } catch (e) {
+    console.warn("Không thể lưu localStorage:", e);
+  }
+}
+
+function saveState(broadcast = true) {
+  appState.updatedAt = new Date().toISOString();
+  if (!appState.cloudSyncUrl) appState.cloudSyncUrl = DEFAULT_CLOUD_SYNC_URL;
+  saveLocalOnly();
+
+  const timeStr = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  updateSyncBadge(`● Đã lưu ${timeStr}`);
+
+  if (broadcast && syncChannel) {
+    try {
+      syncChannel.postMessage({ type: "SHEET_SYNC_UPDATE", state: appState });
+    } catch (_) {}
+  }
+
+  if (broadcast) {
+    scheduleCloudPush();
+  }
+}
+
+function scheduleCloudPush() {
+  const url = getActiveCloudUrl();
+  if (!url) return;
+
+  clearTimeout(cloudPushTimer);
+  updateSyncBadge("↻ Đang đồng bộ Cloud...");
+
+  cloudPushTimer = setTimeout(() => {
+    pushToCloudEndpoint(url, appState);
+  }, 800);
+}
+
+async function pushToCloudEndpoint(url, payload) {
+  if (!url) return;
+  isSyncingCloud = true;
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        updatedBy: currentUserEmail || "team_member",
+        data: payload
+      })
+    });
+    const result = await res.json();
+    if (result && result.status === "ok") {
+      const timeStr = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+      updateSyncBadge(`● Đã đồng bộ Cloud (${timeStr})`);
+    } else {
+      updateSyncBadge("⚠ Lỗi lưu Cloud");
+    }
+  } catch (err) {
+    console.error("Cloud push error:", err);
+    updateSyncBadge("⚠ Ngoại tuyến (đã lưu máy)");
+  } finally {
+    isSyncingCloud = false;
+  }
+}
+
+async function pullFromCloudEndpoint(isInitialLoad = false, silent = false) {
+  const url = getActiveCloudUrl();
+  if (!url || isSyncingCloud) return;
+
+  // Không tự động render đè khi người dùng đang gõ trong ô input
+  const activeTag = document.activeElement ? document.activeElement.tagName : "";
+  if (silent && ["INPUT", "SELECT", "TEXTAREA"].includes(activeTag)) return;
+
+  if (!silent) updateSyncBadge("↻ Đang tải dữ liệu Cloud...");
+  isSyncingCloud = true;
+  try {
+    const sep = url.includes("?") ? "&" : "?";
+    const res = await fetch(`${url}${sep}t=${Date.now()}`);
+    const result = await res.json();
+
+    if (result && result.status === "empty") {
+      // Sheet mới tạo chưa có dữ liệu -> đẩy dữ liệu khởi tạo lên lần đầu
+      if (isInitialLoad) {
+        await pushToCloudEndpoint(url, appState);
+      }
+      return;
+    }
+
+    const remoteData = (result && result.status === "ok" && result.data) ? result.data : result;
+    if (remoteData && Array.isArray(remoteData.members) && remoteData.weeks) {
+      const remoteTime = new Date(remoteData.updatedAt || 0).getTime();
+      const localTime = new Date(appState.updatedAt || 0).getTime();
+
+      if (isInitialLoad || remoteTime > localTime) {
+        appState = remoteData;
+        if (!appState.cloudSyncUrl) appState.cloudSyncUrl = url;
+        saveLocalOnly();
+        renderAll(false);
+        const timeStr = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+        updateSyncBadge(`● Đã đồng bộ Cloud (${timeStr})`);
+        if (!silent && !isInitialLoad) {
+          showToast("Đã cập nhật dữ liệu mới nhất từ Google Sheets!");
+        }
+      } else if (!silent) {
+        updateSyncBadge("● Đã đồng bộ Cloud");
+      }
+    }
+  } catch (err) {
+    console.error("Cloud pull error:", err);
+    if (!silent) updateSyncBadge("⚠ Chế độ cục bộ");
+  } finally {
+    isSyncingCloud = false;
+  }
+}
+
+function formatNum(n) {
+  if (isNaN(n) || n === null) return "0";
+  return Number(n).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function getRank(score) {
+  if (score >= 100) return { label: "Xuất sắc", cls: "rank-excellent" };
+  if (score >= 85) return { label: "Tốt", cls: "rank-good" };
+  if (score >= 70) return { label: "Đạt", cls: "rank-pass" };
+  return { label: "Cần cải thiện", cls: "rank-low" };
+}
+
+/* Cơ chế phân quyền theo Email tương tự Google Sheets */
+function getCurrentUserContext() {
+  const email = (currentUserEmail || "").trim().toLowerCase();
+  if (email === appState.owner.email.toLowerCase()) {
+    return { email, name: appState.owner.name, role: "owner", memberId: null };
+  }
+  const matchedMember = appState.members.find(m => (m.email || "").trim().toLowerCase() === email);
+  if (matchedMember) {
+    return {
+      email,
+      name: matchedMember.name,
+      role: matchedMember.permission || "editor",
+      memberId: matchedMember.id
+    };
+  }
+  if (appState.generalAccess === "link_edit") {
+    return { email, name: currentUserName || email.split("@")[0], role: "editor_link", memberId: null };
+  }
+  if (appState.generalAccess === "link_view") {
+    return { email, name: currentUserName || email.split("@")[0], role: "viewer", memberId: null };
+  }
+  return { email, name: currentUserName || email.split("@")[0], role: "restricted", memberId: null };
+}
+
+function isOwnerOrAdmin() {
+  const ctx = getCurrentUserContext();
+  return ctx.role === "owner" || ctx.role === "admin";
+}
+
+function canEditMemberTab(memberId) {
+  const ctx = getCurrentUserContext();
+  if (ctx.role === "owner" || ctx.role === "admin" || ctx.role === "editor_link") return true;
+  if (ctx.role === "editor" && ctx.memberId === memberId) return true;
+  return false;
+}
+
+function getRoleDisplayLabel(role) {
+  const map = {
+    owner: "Chủ sở hữu",
+    admin: "Quản lý",
+    editor: "Người chỉnh sửa",
+    editor_link: "Chỉnh sửa qua link",
+    viewer: "Người xem",
+    restricted: "Chưa cấp quyền"
+  };
+  return map[role] || "Người xem";
+}
+
+/* Tự động chia lại phần trăm tỷ trọng về đúng 100% */
+function distributeWeightsTo100(weights) {
+  const n = weights.length;
+  if (n === 0) return [];
+  if (n === 1) return [100];
+
+  const total = weights.reduce((s, w) => s + Math.max(0, Number(w) || 0), 0);
+  if (total <= 0) {
+    const base = Math.floor(100 / n);
+    const rem = 100 - base * n;
+    return weights.map((_, i) => base + (i < rem ? 1 : 0));
+  }
+
+  const exact = weights.map(w => (Math.max(0, Number(w) || 0) / total) * 100);
+  const floored = exact.map(v => Math.floor(v));
+  let remainder = 100 - floored.reduce((s, v) => s + v, 0);
+
+  const order = exact
+    .map((v, idx) => ({ idx, frac: v - floored[idx] }))
+    .sort((a, b) => b.frac - a.frac);
+
+  for (let i = 0; i < remainder; i++) {
+    floored[order[i % n].idx] += 1;
+  }
+  return floored;
+}
+
+function rebalanceWithFixedIndex(kpis, fixedIdx, fixedWeight) {
+  const n = kpis.length;
+  if (n === 0) return;
+  if (n === 1) {
+    kpis[0].weight = 100;
+    return;
+  }
+
+  const clamped = Math.max(0, Math.min(100, Math.round(Number(fixedWeight) || 0)));
+  kpis[fixedIdx].weight = clamped;
+
+  const remainingTarget = 100 - clamped;
+  const otherIndices = kpis.map((_, i) => i).filter(i => i !== fixedIdx);
+  const otherSum = otherIndices.reduce((s, i) => s + Math.max(0, Number(kpis[i].weight) || 0), 0);
+
+  if (remainingTarget <= 0) {
+    otherIndices.forEach(i => { kpis[i].weight = 0; });
+    return;
+  }
+
+  if (otherSum <= 0) {
+    const base = Math.floor(remainingTarget / otherIndices.length);
+    let rem = remainingTarget - base * otherIndices.length;
+    otherIndices.forEach(i => {
+      kpis[i].weight = base + (rem > 0 ? 1 : 0);
+      if (rem > 0) rem--;
+    });
+    return;
+  }
+
+  const exact = otherIndices.map(i => (Math.max(0, Number(kpis[i].weight) || 0) / otherSum) * remainingTarget);
+  const floored = exact.map(v => Math.floor(v));
+  let rem = remainingTarget - floored.reduce((s, v) => s + v, 0);
+
+  const order = exact
+    .map((v, idx) => ({ idx, frac: v - floored[idx] }))
+    .sort((a, b) => b.frac - a.frac);
+
+  for (let j = 0; j < rem; j++) {
+    floored[order[j % otherIndices.length].idx] += 1;
+  }
+
+  otherIndices.forEach((memberKpiIdx, pos) => {
+    kpis[memberKpiIdx].weight = floored[pos];
+  });
+}
+
+/* ĐỒNG BỘ HAI CHIỀU GIỮA TASK KPI PHÍA TRÊN VÀ ĐẦU MỤC CHIA NHỎ PHÍA DƯỚI */
+function syncWeekMetrics(weekObj) {
+  appState.members.forEach(member => {
+    const mData = weekObj[member.id];
+    if (!mData) return;
+
+    if (member.template === "content" && Array.isArray(mData.posts)) {
+      const posts = mData.posts;
+      const corePosts = posts.filter(p => !p.kpiId || p.kpiId === "posts" || p.kpiId === "views15");
+      const publishedCore = corePosts.filter(p => p.status === "Đã đăng");
+      const totalCoreViews = corePosts.reduce((sum, p) => sum + (Number(p.views) || 0), 0);
+
+      mData.kpis.forEach(k => {
+        if (k.id === "posts") {
+          k.actual = publishedCore.length;
+          k.syncedCount = corePosts.length;
+        } else if (k.id === "views15") {
+          k.actual = Math.round(totalCoreViews * 1.5);
+          k.syncedCount = corePosts.length;
+        } else {
+          const linked = posts.filter(p => p.kpiId === k.id);
+          if (linked.length > 0) {
+            const doneLinked = linked.filter(p => p.status === "Đã đăng");
+            const isViewsUnit = /điểm|view/i.test(k.unit || "");
+            k.actual = isViewsUnit
+              ? Math.round(doneLinked.reduce((s, p) => s + (Number(p.views) || 0), 0) * 1.5)
+              : doneLinked.reduce((s, p) => s + (Number(p.views) > 0 ? Number(p.views) : 1), 0);
+            k.syncedCount = linked.length;
+          } else {
+            k.syncedCount = 0;
+          }
+        }
+      });
+    } else if (member.template === "video" && Array.isArray(mData.clips)) {
+      const clips = mData.clips;
+      const coreClips = clips.filter(c => !c.kpiId || c.kpiId === "completed" || c.kpiId === "clipViews15");
+      const completedCore = coreClips.filter(c => c.status === "Hoàn thiện");
+      const totalCoreViews = coreClips.reduce((sum, c) => sum + (Number(c.views) || 0), 0);
+
+      mData.kpis.forEach(k => {
+        if (k.id === "completed") {
+          k.actual = completedCore.length;
+          k.syncedCount = coreClips.length;
+        } else if (k.id === "clipViews15") {
+          k.actual = Math.round(totalCoreViews * 1.5);
+          k.syncedCount = coreClips.length;
+        } else {
+          const linked = clips.filter(c => c.kpiId === k.id);
+          if (linked.length > 0) {
+            const doneLinked = linked.filter(c => c.status === "Hoàn thiện");
+            const isViewsUnit = /điểm|view/i.test(k.unit || "");
+            k.actual = isViewsUnit
+              ? Math.round(doneLinked.reduce((s, c) => s + (Number(c.views) || 0), 0) * 1.5)
+              : doneLinked.reduce((s, c) => s + (Number(c.views) > 0 ? Number(c.views) : 1), 0);
+            k.syncedCount = linked.length;
+          } else {
+            k.syncedCount = 0;
+          }
+        }
+      });
+    } else if (member.template === "ads" && Array.isArray(mData.campaigns)) {
+      const camps = mData.campaigns;
+      const totalMess = camps.reduce((s, c) => s + (Number(c.mess) || 0), 0);
+      const totalLeads = camps.reduce((s, c) => s + (Number(c.leads) || 0), 0);
+      const totalSpend = camps.reduce((s, c) => s + (Number(c.spend) || 0), 0);
+      const totalRevenue = camps.reduce((s, c) => s + (Number(c.revenue) || 0), 0);
+      const avgCtr = camps.length
+        ? camps.reduce((s, c) => s + (Number(c.ctr) || 0), 0) / camps.length
+        : 0;
+
+      const subtasks = mData.subtasks || [];
+      mData.kpis.forEach(k => {
+        if (k.id === "mess") { k.actual = totalMess; k.syncedCount = camps.length; }
+        else if (k.id === "leads") { k.actual = totalLeads; k.syncedCount = camps.length; }
+        else if (k.id === "cpl") { k.actual = totalLeads > 0 ? Math.round(totalSpend / totalLeads) : 0; k.syncedCount = camps.length; }
+        else if (k.id === "roas") { k.actual = totalSpend > 0 ? +(totalRevenue / totalSpend).toFixed(2) : 0; k.syncedCount = camps.length; }
+        else if (k.id === "ctr") { k.actual = +avgCtr.toFixed(2); k.syncedCount = camps.length; }
+        else {
+          const linked = subtasks.filter(st => st.kpiId === k.id);
+          if (linked.length > 0) {
+            const doneLinked = linked.filter(st => st.status === "Hoàn thành");
+            k.actual = doneLinked.reduce((s, st) => s + (Number(st.qty) || 0), 0);
+            k.syncedCount = linked.length;
+          } else {
+            k.syncedCount = 0;
+          }
+        }
+      });
+    } else if (member.template === "general") {
+      const subtasks = mData.subtasks || [];
+      mData.kpis.forEach(k => {
+        const linked = subtasks.filter(st => st.kpiId === k.id);
+        if (linked.length > 0 || k.id === "tasksDone") {
+          const doneLinked = linked.filter(st => st.status === "Hoàn thành");
+          k.actual = doneLinked.reduce((s, st) => s + (Number(st.qty) || 0), 0);
+          k.syncedCount = linked.length;
+        } else {
+          k.syncedCount = 0;
+        }
+      });
+    }
+  });
+}
+
+function calcKpiItem(item) {
+  const target = Number(item.target) || 0;
+  const actual = Number(item.actual) || 0;
+  const weight = Number(item.weight) || 0;
+  let completion = 0;
+
+  if (target > 0) {
+    if (item.mode === "lower") {
+      completion = actual > 0 ? (target / actual) * 100 : 0;
+    } else {
+      completion = (actual / target) * 100;
+    }
+  }
+  const capped = Math.min(completion, 150);
+  const weightedScore = (capped * weight) / 100;
+  return { completion: +completion.toFixed(1), weightedScore: +weightedScore.toFixed(1) };
+}
+
+function calcMemberScore(kpis) {
+  const total = kpis.reduce((sum, item) => sum + calcKpiItem(item).weightedScore, 0);
+  return +total.toFixed(1);
+}
+
+/* Render Header User Pill & Tabs */
+function renderUserHeaderAndTabs() {
+  const ctx = getCurrentUserContext();
+  const initial = (ctx.name || ctx.email || "U").trim().charAt(0).toUpperCase();
+  const avatarEl = document.getElementById("currentUserAvatar");
+  const emailEl = document.getElementById("currentUserEmail");
+  const roleEl = document.getElementById("currentUserRoleLabel");
+  if (avatarEl) avatarEl.textContent = initial;
+  if (emailEl) emailEl.textContent = ctx.email;
+  if (roleEl) roleEl.textContent = getRoleDisplayLabel(ctx.role);
+
+  if (activeTab !== "overview" && !appState.members.some(m => m.id === activeTab)) {
+    activeTab = "overview";
+  }
+
+  const navTabs = document.getElementById("navTabs");
+  if (navTabs) {
+    navTabs.innerHTML = [
+      `<button type="button" class="tab-btn ${activeTab === "overview" ? "active" : ""}" data-tab="overview" onclick="switchTab('overview')">Tổng quan Team</button>`,
+      ...appState.members.map(m => `
+        <button type="button" class="tab-btn ${activeTab === m.id ? "active" : ""}" data-tab="${m.id}" onclick="switchTab('${m.id}')">
+          ${escapeHtml(m.name)} <span>${escapeHtml(m.shortRole)}</span>
+        </button>
+      `)
+    ].join("");
+  }
+}
+
+/* Render tổng thể */
+function renderAll(shouldSave = true) {
+  const weekObj = appState.weeks[currentWeek];
+  syncWeekMetrics(weekObj);
+  if (shouldSave) saveState(true);
+
+  renderUserHeaderAndTabs();
+  renderOverview(weekObj);
+  renderMemberPanels(weekObj);
+
+  document.querySelectorAll(".tab-panel").forEach(p => {
+    p.classList.toggle("active", p.id === `tab-${activeTab}`);
+  });
+
+  if (pendingFocusId) {
+    const el = document.getElementById(pendingFocusId);
+    if (el) {
+      el.focus();
+      el.select();
+    }
+    pendingFocusId = null;
+  }
+}
+
+function getMemberFocusSummary(member, mData) {
+  if (member.template === "content") {
+    const posts = (mData.kpis.find(k => k.id === "posts") || {}).actual || 0;
+    const views = (mData.kpis.find(k => k.id === "views15") || {}).actual || 0;
+    return `${posts} bài đăng • ${formatNum(views)} điểm Views (×1.5)`;
+  }
+  if (member.template === "video") {
+    const clips = (mData.kpis.find(k => k.id === "completed") || {}).actual || 0;
+    const views = (mData.kpis.find(k => k.id === "clipViews15") || {}).actual || 0;
+    return `${clips} video hoàn thiện • ${formatNum(views)} điểm Views (×1.5)`;
+  }
+  if (member.template === "ads") {
+    const mess = (mData.kpis.find(k => k.id === "mess") || {}).actual || 0;
+    const leads = (mData.kpis.find(k => k.id === "leads") || {}).actual || 0;
+    const roas = (mData.kpis.find(k => k.id === "roas") || {}).actual || 0;
+    return `${mess} Mess • ${leads} Leads • ROAS ${roas}x`;
+  }
+  const tasksDone = (mData.kpis.find(k => k.id === "tasksDone") || {}).actual || 0;
+  return `${tasksDone} đầu mục hoàn thành • ${mData.kpis.length} task KPI`;
+}
+
+function renderOverview(weekObj) {
+  document.getElementById("currentWeekBadge").textContent = WEEK_LABELS[currentWeek];
+
+  const memberStats = appState.members.map(m => {
+    const mData = weekObj[m.id];
+    const score = calcMemberScore(mData.kpis);
+    return {
+      member: m,
+      mData,
+      score,
+      focus: getMemberFocusSummary(m, mData)
+    };
+  });
+
+  const teamAvg = memberStats.length
+    ? +(memberStats.reduce((s, x) => s + x.score, 0) / memberStats.length).toFixed(1)
+    : 0;
+
+  let hanhViews15 = 0;
+  let anhViews15 = 0;
+  let totalMess = 0;
+  let totalLeads = 0;
+  let cplVal = 0;
+  let postsDone = 0;
+  let clipsDone = 0;
+
+  memberStats.forEach(({ member, mData }) => {
+    if (member.template === "content") {
+      hanhViews15 += (mData.kpis.find(k => k.id === "views15") || {}).actual || 0;
+      postsDone += (mData.kpis.find(k => k.id === "posts") || {}).actual || 0;
+    } else if (member.template === "video") {
+      anhViews15 += (mData.kpis.find(k => k.id === "clipViews15") || {}).actual || 0;
+      clipsDone += (mData.kpis.find(k => k.id === "completed") || {}).actual || 0;
+    } else if (member.template === "ads") {
+      totalMess += (mData.kpis.find(k => k.id === "mess") || {}).actual || 0;
+      totalLeads += (mData.kpis.find(k => k.id === "leads") || {}).actual || 0;
+      cplVal = (mData.kpis.find(k => k.id === "cpl") || {}).actual || 0;
+    } else if (member.template === "general") {
+      postsDone += (mData.kpis.find(k => k.id === "tasksDone") || {}).actual || 0;
+    }
+  });
+
+  const totalViews15 = hanhViews15 + anhViews15;
+
+  document.getElementById("overviewCards").innerHTML = `
+    <div class="summary-card">
+      <div class="label">KPI Trung Bình Team</div>
+      <div class="value">${teamAvg}%</div>
+      <div class="meta">Xếp loại: ${getRank(teamAvg).label}</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">Tổng Điểm Views (× 1.5)</div>
+      <div class="value">${formatNum(totalViews15)}</div>
+      <div class="meta">Content: ${formatNum(hanhViews15)} • Video: ${formatNum(anhViews15)}</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">Hiệu Quả Ads (Mess / Leads)</div>
+      <div class="value">${formatNum(totalMess)} / ${formatNum(totalLeads)}</div>
+      <div class="meta">CPL: ${formatNum(cplVal)} VNĐ</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">Sản Phẩm Hoàn Thiện</div>
+      <div class="value">${postsDone + clipsDone}</div>
+      <div class="meta">${postsDone} bài / đầu việc • ${clipsDone} video hoàn thiện</div>
+    </div>
+  `;
+
+  const sorted = [...memberStats].sort((a, b) => b.score - a.score);
+  document.getElementById("leaderboardBody").innerHTML = sorted.map(item => {
+    const rank = getRank(item.score);
+    const barWidth = Math.min(item.score, 100);
+    return `
+      <tr>
+        <td><strong>${escapeHtml(item.member.name)}</strong></td>
+        <td>${escapeHtml(item.member.role)}</td>
+        <td>${item.focus}</td>
+        <td>
+          <div class="progress-wrap">
+            <div class="progress-fill" style="width:${barWidth}%"></div>
+          </div>
+        </td>
+        <td><strong class="highlight-val">${item.score}%</strong></td>
+        <td><span class="rank-pill ${rank.cls}">${rank.label}</span></td>
+        <td><button type="button" class="btn btn-outline btn-sm" onclick="switchTab('${item.member.id}')">Mở bảng</button></td>
+      </tr>
+    `;
+  }).join("");
+
+  renderCharts(memberStats, hanhViews15, anhViews15);
+}
+
+function renderCharts(memberStats, hanhViews15, anhViews15) {
+  if (typeof Chart === "undefined") return;
+  const ctxBar = document.getElementById("kpiBarChart").getContext("2d");
+  if (kpiBarChart) kpiBarChart.destroy();
+  const colors = ["#A30000", "#C93B3B", "#5C1111", "#8C2D2D", "#D97777"];
+
+  kpiBarChart = new Chart(ctxBar, {
+    type: "bar",
+    data: {
+      labels: memberStats.map(s => `${s.member.name} (${s.member.shortRole})`),
+      datasets: [{
+        label: "% Hoàn thành KPI",
+        data: memberStats.map(s => s.score),
+        backgroundColor: memberStats.map((_, i) => colors[i % colors.length]),
+        borderRadius: 8,
+        maxBarThickness: 56
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, max: Math.max(120, Math.ceil(Math.max(...memberStats.map(s => s.score), 100) / 10) * 10) }
+      }
+    }
+  });
+
+  const ctxDoughnut = document.getElementById("viewsDoughnutChart").getContext("2d");
+  if (viewsDoughnutChart) viewsDoughnutChart.destroy();
+  viewsDoughnutChart = new Chart(ctxDoughnut, {
+    type: "doughnut",
+    data: {
+      labels: ["Content (×1.5)", "Video (×1.5)"],
+      datasets: [{
+        data: [hanhViews15, anhViews15],
+        backgroundColor: ["#A30000", "#E2A6A6"],
+        borderWidth: 2,
+        borderColor: "#FFFFFF"
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: "bottom" } }
+    }
+  });
+}
+
+/* Render các Tab Nhân Sự theo đúng cấu trúc V3 */
+function renderMemberPanels(weekObj) {
+  const container = document.getElementById("memberPanelsContainer");
+  container.innerHTML = appState.members.map(member => {
+    const mData = weekObj[member.id];
+    const totalScore = calcMemberScore(mData.kpis);
+    const rank = getRank(totalScore);
+    const weightSum = mData.kpis.reduce((s, k) => s + (Number(k.weight) || 0), 0);
+    const editable = canEditMemberTab(member.id);
+    const disAttr = editable ? "" : "disabled";
+
+    const kpiRowsHtml = mData.kpis.map((item, idx) => {
+      const res = calcKpiItem(item);
+      const isSyncedFromBelow = item.auto || (Number(item.syncedCount) > 0);
+      const canBreakDown = editable && !["views15", "clipViews15", "cpl", "roas", "ctr"].includes(item.id);
+
+      const breakDownBtnHtml = canBreakDown
+        ? `<button type="button" class="btn btn-outline btn-xs" title="Tạo đầu mục con phía dưới đồng bộ lên Task KPI này" onclick="addSubItemForKpi('${member.id}', '${item.id}')">+ Chia nhỏ</button>`
+        : "";
+
+      const nameCell = item.custom
+        ? `<div class="custom-kpi-name-wrap">
+            <input id="kpi-name-${member.id}-${idx}" type="text" class="table-input table-input-bold" value="${escapeHtml(item.name)}" placeholder="Tên đầu mục công việc tuần..." ${disAttr} onchange="updateKpiText('${member.id}', ${idx}, 'name', this.value)" />
+            ${breakDownBtnHtml}
+            ${editable ? `<button type="button" class="btn-icon-del" title="Xóa đầu mục tuần" onclick="deleteWeeklyKpi('${member.id}', ${idx})">✕</button>` : ""}
+          </div>`
+        : `<div class="kpi-name-cell-flex">
+            <div><strong>${escapeHtml(item.name)}</strong>${item.mode === "lower" ? ' <span class="auto-tag">Thấp hơn là tốt</span>' : ""}</div>
+            ${breakDownBtnHtml}
+          </div>`;
+
+      const unitCell = item.custom
+        ? `<input type="text" class="table-input table-input-bold" style="max-width:85px" value="${escapeHtml(item.unit)}" ${disAttr} onchange="updateKpiText('${member.id}', ${idx}, 'unit', this.value)" />`
+        : `<strong>${escapeHtml(item.unit)}</strong>`;
+
+      const actualCell = isSyncedFromBelow
+        ? `<strong class="highlight-val">${formatNum(item.actual)}</strong><span class="auto-tag">${item.auto ? "Tự động" : `Đồng bộ (${item.syncedCount})`}</span>`
+        : `<input type="number" step="any" class="table-input table-input-num" value="${item.actual}" ${disAttr} onchange="updateKpiField('${member.id}', ${idx}, 'actual', this.value)" />`;
+
+      return `
+        <tr>
+          <td>${nameCell}</td>
+          <td>${unitCell}</td>
+          <td><input type="number" step="any" class="table-input table-input-num" value="${item.target}" ${disAttr} onchange="updateKpiField('${member.id}', ${idx}, 'target', this.value)" /></td>
+          <td>${actualCell}</td>
+          <td><input type="number" step="1" class="table-input table-input-num" value="${item.weight}" ${disAttr} onchange="updateKpiField('${member.id}', ${idx}, 'weight', this.value)" /></td>
+          <td><strong>${res.completion}%</strong></td>
+          <td><strong class="highlight-val">${res.weightedScore}%</strong></td>
+        </tr>
+      `;
+    }).join("");
+
+    const bottomTableHtml = renderBottomBreakdownTable(member, mData, editable, disAttr);
+
+    return `
+      <section id="tab-${member.id}" class="tab-panel ${activeTab === member.id ? "active" : ""}">
+        <div class="member-banner">
+          <div>
+            <span class="role-pill">${escapeHtml(member.role)}</span>
+            <span class="member-email-tag">${escapeHtml(member.email)}</span>
+            <h2>${escapeHtml(member.name)}</h2>
+            <p>${escapeHtml(member.description)}</p>
+          </div>
+          <div class="score-box">
+            <span class="score-label">Tổng điểm KPI</span>
+            <strong class="score-value">${totalScore}%</strong>
+            <span class="score-rank">${rank.label}</span>
+          </div>
+        </div>
+
+        ${!editable ? `<div class="readonly-banner">Bạn đang đăng nhập bằng email <strong>${escapeHtml(currentUserEmail)}</strong> (${getRoleDisplayLabel(getCurrentUserContext().role)}). Chỉ tài khoản <strong>${escapeHtml(member.email)}</strong> hoặc Quản lý mới có quyền chỉnh sửa tab này.</div>` : ""}
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Bảng Chấm Điểm KPI Có Trọng Số</h3>
+              <p class="subtitle">Thêm Task KPI ở phía trên (tự động in đậm &amp; chia lại tỷ trọng 100%) và nhấn <strong>+ Chia nhỏ</strong> để đồng bộ đầu mục phía dưới</p>
+            </div>
+            <div class="kpi-header-actions">
+              <div class="weight-indicator">Tổng trọng số: <strong style="color:${weightSum === 100 ? "var(--success)" : "var(--danger)"}">${weightSum}%</strong></div>
+              <button type="button" class="btn btn-primary btn-sm" ${disAttr} onclick="addWeeklyKpi('${member.id}')">+ Thêm đầu mục KPI</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Hạng mục KPI</th>
+                  <th>Đơn vị</th>
+                  <th>Mục tiêu</th>
+                  <th>Thực tế</th>
+                  <th>Trọng số (%)</th>
+                  <th>Hoàn thành</th>
+                  <th>Điểm quy đổi</th>
+                </tr>
+              </thead>
+              <tbody>${kpiRowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+
+        ${bottomTableHtml}
+      </section>
+    `;
+  }).join("");
+}
+
+function buildKpiOptionsHtml(kpis, selectedId, excludeIds = []) {
+  return kpis
+    .filter(k => !excludeIds.includes(k.id))
+    .map(k => `<option value="${k.id}" ${k.id === selectedId ? "selected" : ""}>${escapeHtml(k.name)}</option>`)
+    .join("");
+}
+
+function renderBottomBreakdownTable(member, mData, editable, disAttr) {
+  if (member.template === "content") {
+    const rows = (mData.posts || []).map((p, idx) => {
+      const targetKpiId = p.kpiId || "posts";
+      const isCorePost = targetKpiId === "posts" || targetKpiId === "views15";
+      const syncedValDisplay = isCorePost
+        ? formatNum(Math.round((Number(p.views) || 0) * 1.5))
+        : formatNum(Number(p.views) > 0 ? Number(p.views) : 1);
+
+      return `
+        <tr>
+          <td>
+            <select class="table-input" style="min-width:170px" ${disAttr} onchange="updateLogField('${member.id}', 'posts', ${idx}, 'kpiId', this.value)">
+              ${buildKpiOptionsHtml(mData.kpis, targetKpiId, ["views15"])}
+            </select>
+          </td>
+          <td><input id="sub-item-${member.id}-${idx}" type="text" class="table-input" value="${escapeHtml(p.title)}" ${disAttr} onchange="updateLogField('${member.id}', 'posts', ${idx}, 'title', this.value)" /></td>
+          <td>
+            <select class="table-input" ${disAttr} onchange="updateLogField('${member.id}', 'posts', ${idx}, 'channel', this.value)">
+              ${["Facebook", "TikTok", "Zalo OA", "Website"].map(ch => `<option value="${ch}" ${p.channel === ch ? "selected" : ""}>${ch}</option>`).join("")}
+            </select>
+          </td>
+          <td><input type="date" class="table-input" value="${p.date}" ${disAttr} onchange="updateLogField('${member.id}', 'posts', ${idx}, 'date', this.value)" /></td>
+          <td><input type="number" class="table-input table-input-num" value="${p.views}" ${disAttr} onchange="updateLogField('${member.id}', 'posts', ${idx}, 'views', this.value)" /></td>
+          <td><strong class="highlight-val">${syncedValDisplay}</strong></td>
+          <td>
+            <select class="table-input" ${disAttr} onchange="updateLogField('${member.id}', 'posts', ${idx}, 'status', this.value)">
+              <option value="Đã đăng" ${p.status === "Đã đăng" ? "selected" : ""}>Đã đăng</option>
+              <option value="Đang duyệt" ${p.status === "Đang duyệt" ? "selected" : ""}>Đang duyệt</option>
+            </select>
+          </td>
+          <td>${editable ? `<button type="button" class="btn-icon-del" title="Xóa dòng" onclick="deleteLogRow('${member.id}', 'posts', ${idx})">✕</button>` : "—"}</td>
+        </tr>
+      `;
+    }).join("");
+
+    return `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Nhật Ký Bài Đăng &amp; Đầu Mục Chia Nhỏ Tuần</h3>
+            <p class="subtitle">Chọn <strong>Thuộc Task KPI</strong> để đồng bộ tự động số lượng "Đã đăng" và Views (× 1.5) lên bảng phía trên</p>
+          </div>
+          <button type="button" class="btn btn-primary" ${disAttr} onclick="addLogRow('${member.id}', 'posts')">+ Thêm bài đăng / đầu mục</button>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Thuộc Task KPI</th>
+                <th>Tiêu đề bài đăng / Đầu mục</th>
+                <th>Kênh</th>
+                <th>Ngày đăng</th>
+                <th>Views / SL</th>
+                <th>Điểm quy đổi</th>
+                <th>Trạng thái</th>
+                <th>Xóa</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  if (member.template === "video") {
+    const rows = (mData.clips || []).map((c, idx) => {
+      const targetKpiId = c.kpiId || "completed";
+      const isCoreClip = targetKpiId === "completed" || targetKpiId === "clipViews15";
+      const syncedValDisplay = isCoreClip
+        ? formatNum(Math.round((Number(c.views) || 0) * 1.5))
+        : formatNum(Number(c.views) > 0 ? Number(c.views) : 1);
+
+      return `
+        <tr>
+          <td>
+            <select class="table-input" style="min-width:170px" ${disAttr} onchange="updateLogField('${member.id}', 'clips', ${idx}, 'kpiId', this.value)">
+              ${buildKpiOptionsHtml(mData.kpis, targetKpiId, ["clipViews15"])}
+            </select>
+          </td>
+          <td><input id="sub-item-${member.id}-${idx}" type="text" class="table-input" value="${escapeHtml(c.title)}" ${disAttr} onchange="updateLogField('${member.id}', 'clips', ${idx}, 'title', this.value)" /></td>
+          <td>
+            <select class="table-input" ${disAttr} onchange="updateLogField('${member.id}', 'clips', ${idx}, 'platform', this.value)">
+              ${["TikTok", "Reels", "Shorts", "YouTube"].map(pl => `<option value="${pl}" ${c.platform === pl ? "selected" : ""}>${pl}</option>`).join("")}
+            </select>
+          </td>
+          <td><input type="text" class="table-input" style="max-width:85px" value="${escapeHtml(c.duration)}" ${disAttr} onchange="updateLogField('${member.id}', 'clips', ${idx}, 'duration', this.value)" /></td>
+          <td>
+            <select class="table-input" ${disAttr} onchange="updateLogField('${member.id}', 'clips', ${idx}, 'status', this.value)">
+              <option value="Hoàn thiện" ${c.status === "Hoàn thiện" ? "selected" : ""}>Hoàn thiện</option>
+              <option value="Đang sửa" ${c.status === "Đang sửa" ? "selected" : ""}>Đang sửa</option>
+              <option value="Đang edit" ${c.status === "Đang edit" ? "selected" : ""}>Đang edit</option>
+            </select>
+          </td>
+          <td><input type="number" class="table-input table-input-num" value="${c.views}" ${disAttr} onchange="updateLogField('${member.id}', 'clips', ${idx}, 'views', this.value)" /></td>
+          <td><strong class="highlight-val">${syncedValDisplay}</strong></td>
+          <td>${editable ? `<button type="button" class="btn-icon-del" title="Xóa dòng" onclick="deleteLogRow('${member.id}', 'clips', ${idx})">✕</button>` : "—"}</td>
+        </tr>
+      `;
+    }).join("");
+
+    return `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Theo Dõi Clip-by-Clip &amp; Đầu Mục Chia Nhỏ</h3>
+            <p class="subtitle">Chỉ các mục ở trạng thái "Hoàn thiện" mới được đồng bộ vào Task KPI phía trên</p>
+          </div>
+          <button type="button" class="btn btn-primary" ${disAttr} onclick="addLogRow('${member.id}', 'clips')">+ Thêm clip / đầu mục</button>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Thuộc Task KPI</th>
+                <th>Tên Clip / Đầu mục</th>
+                <th>Nền tảng</th>
+                <th>Thời lượng</th>
+                <th>Trạng thái</th>
+                <th>Views / SL</th>
+                <th>Điểm quy đổi</th>
+                <th>Xóa</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  if (member.template === "ads") {
+    const campRows = (mData.campaigns || []).map((c, idx) => {
+      const cpl = c.leads > 0 ? Math.round(c.spend / c.leads) : 0;
+      return `
+        <tr>
+          <td><input type="text" class="table-input" value="${escapeHtml(c.name)}" ${disAttr} onchange="updateLogField('${member.id}', 'campaigns', ${idx}, 'name', this.value)" /></td>
+          <td>
+            <select class="table-input" ${disAttr} onchange="updateLogField('${member.id}', 'campaigns', ${idx}, 'channel', this.value)">
+              ${["Facebook Ads", "TikTok Ads", "Google Ads", "Zalo Ads"].map(ch => `<option value="${ch}" ${c.channel === ch ? "selected" : ""}>${ch}</option>`).join("")}
+            </select>
+          </td>
+          <td><input type="number" class="table-input table-input-num" value="${c.spend}" ${disAttr} onchange="updateLogField('${member.id}', 'campaigns', ${idx}, 'spend', this.value)" /></td>
+          <td><input type="number" class="table-input table-input-num" value="${c.revenue}" ${disAttr} onchange="updateLogField('${member.id}', 'campaigns', ${idx}, 'revenue', this.value)" /></td>
+          <td><input type="number" class="table-input table-input-num" value="${c.mess}" ${disAttr} onchange="updateLogField('${member.id}', 'campaigns', ${idx}, 'mess', this.value)" /></td>
+          <td><input type="number" class="table-input table-input-num" value="${c.leads}" ${disAttr} onchange="updateLogField('${member.id}', 'campaigns', ${idx}, 'leads', this.value)" /></td>
+          <td><strong class="highlight-val">${formatNum(cpl)}</strong></td>
+          <td><input type="number" step="0.1" class="table-input table-input-num" value="${c.ctr}" ${disAttr} onchange="updateLogField('${member.id}', 'campaigns', ${idx}, 'ctr', this.value)" /></td>
+          <td>${editable ? `<button type="button" class="btn-icon-del" title="Xóa dòng" onclick="deleteLogRow('${member.id}', 'campaigns', ${idx})">✕</button>` : "—"}</td>
+        </tr>
+      `;
+    }).join("");
+
+    const subtasks = mData.subtasks || [];
+    const customKpis = mData.kpis.filter(k => !["mess", "leads", "cpl", "roas", "ctr"].includes(k.id));
+    const showSubtasksCard = subtasks.length > 0 || customKpis.length > 0;
+
+    const subtaskCardHtml = showSubtasksCard ? `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Chi Tiết Đầu Mục Chia Nhỏ Theo Task KPI</h3>
+            <p class="subtitle">Đồng bộ số lượng đầu mục "Hoàn thành" lên các Task KPI bổ sung phía trên</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" ${disAttr} onclick="addLogRow('${member.id}', 'subtasks')">+ Thêm đầu mục con</button>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Thuộc Task KPI</th>
+                <th>Tên đầu mục con</th>
+                <th>Kênh / Ghi chú</th>
+                <th>Ngày thực hiện</th>
+                <th>Kết quả / SL</th>
+                <th>Trạng thái</th>
+                <th>Xóa</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${subtasks.map((st, idx) => `
+                <tr>
+                  <td>
+                    <select class="table-input" style="min-width:170px" ${disAttr} onchange="updateLogField('${member.id}', 'subtasks', ${idx}, 'kpiId', this.value)">
+                      ${buildKpiOptionsHtml(customKpis.length ? customKpis : mData.kpis, st.kpiId)}
+                    </select>
+                  </td>
+                  <td><input id="sub-item-${member.id}-${idx}" type="text" class="table-input" value="${escapeHtml(st.title)}" ${disAttr} onchange="updateLogField('${member.id}', 'subtasks', ${idx}, 'title', this.value)" /></td>
+                  <td><input type="text" class="table-input" value="${escapeHtml(st.channel)}" ${disAttr} onchange="updateLogField('${member.id}', 'subtasks', ${idx}, 'channel', this.value)" /></td>
+                  <td><input type="date" class="table-input" value="${st.date}" ${disAttr} onchange="updateLogField('${member.id}', 'subtasks', ${idx}, 'date', this.value)" /></td>
+                  <td><input type="number" step="any" class="table-input table-input-num" value="${st.qty}" ${disAttr} onchange="updateLogField('${member.id}', 'subtasks', ${idx}, 'qty', this.value)" /></td>
+                  <td>
+                    <select class="table-input" ${disAttr} onchange="updateLogField('${member.id}', 'subtasks', ${idx}, 'status', this.value)">
+                      <option value="Hoàn thành" ${st.status === "Hoàn thành" ? "selected" : ""}>Hoàn thành</option>
+                      <option value="Đang làm" ${st.status === "Đang làm" ? "selected" : ""}>Đang làm</option>
+                    </select>
+                  </td>
+                  <td>${editable ? `<button type="button" class="btn-icon-del" title="Xóa dòng" onclick="deleteLogRow('${member.id}', 'subtasks', ${idx})">✕</button>` : "—"}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : "";
+
+    return `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Bảng Theo Dõi Chiến Dịch Ads</h3>
+            <p class="subtitle">Nhập Ngân sách, Doanh thu ước tính, Mess, Leads và CTR để tự động tính CPL &amp; ROAS</p>
+          </div>
+          <button type="button" class="btn btn-primary" ${disAttr} onclick="addLogRow('${member.id}', 'campaigns')">+ Thêm chiến dịch</button>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tên chiến dịch</th>
+                <th>Kênh Ads</th>
+                <th>Chi phí (VNĐ)</th>
+                <th>Doanh thu (VNĐ)</th>
+                <th>Mess</th>
+                <th>Leads</th>
+                <th>CPL (VNĐ)</th>
+                <th>CTR (%)</th>
+                <th>Xóa</th>
+              </tr>
+            </thead>
+            <tbody>${campRows}</tbody>
+          </table>
+        </div>
+      </div>
+      ${subtaskCardHtml}
+    `;
+  }
+
+  // Template general cho thành viên mới
+  const subtasks = mData.subtasks || [];
+  return `
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h3>Chi Tiết Đầu Mục Công Việc Chia Nhỏ Tuần</h3>
+          <p class="subtitle">Gắn từng đầu mục con vào <strong>Thuộc Task KPI</strong> để tự động cộng số liệu lên bảng phía trên</p>
+        </div>
+        <button type="button" class="btn btn-primary" ${disAttr} onclick="addLogRow('${member.id}', 'subtasks')">+ Thêm đầu mục con</button>
+      </div>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Thuộc Task KPI</th>
+              <th>Tên đầu mục con</th>
+              <th>Kênh / Bộ phận</th>
+              <th>Ngày thực hiện</th>
+              <th>Kết quả / SL</th>
+              <th>Trạng thái</th>
+              <th>Xóa</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${subtasks.map((st, idx) => `
+              <tr>
+                <td>
+                  <select class="table-input" style="min-width:170px" ${disAttr} onchange="updateLogField('${member.id}', 'subtasks', ${idx}, 'kpiId', this.value)">
+                    ${buildKpiOptionsHtml(mData.kpis, st.kpiId)}
+                  </select>
+                </td>
+                <td><input id="sub-item-${member.id}-${idx}" type="text" class="table-input" value="${escapeHtml(st.title)}" ${disAttr} onchange="updateLogField('${member.id}', 'subtasks', ${idx}, 'title', this.value)" /></td>
+                <td><input type="text" class="table-input" value="${escapeHtml(st.channel)}" ${disAttr} onchange="updateLogField('${member.id}', 'subtasks', ${idx}, 'channel', this.value)" /></td>
+                <td><input type="date" class="table-input" value="${st.date}" ${disAttr} onchange="updateLogField('${member.id}', 'subtasks', ${idx}, 'date', this.value)" /></td>
+                <td><input type="number" step="any" class="table-input table-input-num" value="${st.qty}" ${disAttr} onchange="updateLogField('${member.id}', 'subtasks', ${idx}, 'qty', this.value)" /></td>
+                <td>
+                  <select class="table-input" ${disAttr} onchange="updateLogField('${member.id}', 'subtasks', ${idx}, 'status', this.value)">
+                    <option value="Hoàn thành" ${st.status === "Hoàn thành" ? "selected" : ""}>Hoàn thành</option>
+                    <option value="Đang làm" ${st.status === "Đang làm" ? "selected" : ""}>Đang làm</option>
+                  </select>
+                </td>
+                <td>${editable ? `<button type="button" class="btn-icon-del" title="Xóa dòng" onclick="deleteLogRow('${member.id}', 'subtasks', ${idx})">✕</button>` : "—"}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+/* Handlers Thêm / Chia nhỏ / Sửa / Xóa Task KPI */
+window.addWeeklyKpi = function(memberId) {
+  if (!canEditMemberTab(memberId)) return;
+  const kpis = appState.weeks[currentWeek][memberId].kpis;
+  const n = kpis.length;
+  const initialWeight = Math.max(5, Math.round(100 / (n + 1)));
+  const newKpiId = `weekly_${Date.now()}`;
+
+  kpis.push({
+    id: newKpiId,
+    name: "Đầu mục công việc tuần mới",
+    unit: "việc",
+    target: 1,
+    actual: 0,
+    weight: initialWeight,
+    auto: false,
+    custom: true,
+    mode: "higher",
+    syncedCount: 0
+  });
+
+  const balanced = distributeWeightsTo100(kpis.map(k => k.weight));
+  kpis.forEach((k, i) => { k.weight = balanced[i]; });
+
+  pendingFocusId = `kpi-name-${memberId}-${kpis.length - 1}`;
+  renderAll(true);
+  showToast("Đã thêm Task KPI mới (in đậm & tự động chia lại tỷ trọng 100%)");
+};
+
+window.addSubItemForKpi = function(memberId, kpiId) {
+  if (!canEditMemberTab(memberId)) return;
+  const member = appState.members.find(m => m.id === memberId);
+  const mData = appState.weeks[currentWeek][memberId];
+  const targetKpi = mData.kpis.find(k => k.id === kpiId);
+  const kpiLabel = targetKpi ? targetKpi.name : "Đầu mục công việc";
+
+  if (member.template === "content") {
+    mData.posts.push({
+      kpiId,
+      title: `Đầu mục con — ${kpiLabel}`,
+      channel: "Facebook",
+      date: "2026-12-07",
+      views: kpiId === "posts" ? 0 : 1,
+      status: "Đã đăng"
+    });
+    pendingFocusId = `sub-item-${memberId}-${mData.posts.length - 1}`;
+  } else if (member.template === "video") {
+    mData.clips.push({
+      kpiId,
+      title: `Clip / Đầu mục con — ${kpiLabel}`,
+      platform: "TikTok",
+      duration: "0:45",
+      status: "Hoàn thiện",
+      views: kpiId === "completed" ? 0 : 1
+    });
+    pendingFocusId = `sub-item-${memberId}-${mData.clips.length - 1}`;
+  } else {
+    if (!Array.isArray(mData.subtasks)) mData.subtasks = [];
+    mData.subtasks.push({
+      kpiId,
+      title: `Đầu mục con — ${kpiLabel}`,
+      channel: "Marketing",
+      date: "2026-12-07",
+      qty: 1,
+      status: "Hoàn thành"
+    });
+    pendingFocusId = `sub-item-${memberId}-${mData.subtasks.length - 1}`;
+  }
+
+  renderAll(true);
+  showToast(`Đã thêm đầu mục chia nhỏ đồng bộ với "${kpiLabel}"`);
+};
+
+window.deleteWeeklyKpi = function(memberId, idx) {
+  if (!canEditMemberTab(memberId)) return;
+  const kpis = appState.weeks[currentWeek][memberId].kpis;
+  if (kpis.length <= 1) {
+    showToast("Cần giữ lại ít nhất 1 hạng mục KPI");
+    return;
+  }
+  const removedId = kpis[idx].id;
+  kpis.splice(idx, 1);
+
+  const balanced = distributeWeightsTo100(kpis.map(k => k.weight));
+  kpis.forEach((k, i) => { k.weight = balanced[i]; });
+
+  const mData = appState.weeks[currentWeek][memberId];
+  if (Array.isArray(mData.subtasks)) {
+    mData.subtasks = mData.subtasks.filter(st => st.kpiId !== removedId);
+  }
+
+  renderAll(true);
+  showToast("Đã xóa Task KPI & tự động cân bằng lại tỷ trọng 100%");
+};
+
+window.updateKpiText = function(memberId, idx, field, value) {
+  if (!canEditMemberTab(memberId)) return;
+  appState.weeks[currentWeek][memberId].kpis[idx][field] = value;
+  renderAll(true);
+};
+
+window.updateKpiField = function(memberId, idx, field, value) {
+  if (!canEditMemberTab(memberId)) return;
+  const kpis = appState.weeks[currentWeek][memberId].kpis;
+  if (field === "weight") {
+    rebalanceWithFixedIndex(kpis, idx, Number(value) || 0);
+  } else {
+    kpis[idx][field] = Number(value) || 0;
+  }
+  renderAll(true);
+};
+
+/* Handlers Bảng Chi Tiết Phía Dưới */
+window.addLogRow = function(memberId, listKey) {
+  if (!canEditMemberTab(memberId)) return;
+  const mData = appState.weeks[currentWeek][memberId];
+  if (!Array.isArray(mData[listKey])) mData[listKey] = [];
+
+  if (listKey === "posts") {
+    mData.posts.push({ kpiId: "posts", title: "Bài đăng mới", channel: "Facebook", date: "2026-12-07", views: 0, status: "Đã đăng" });
+  } else if (listKey === "clips") {
+    mData.clips.push({ kpiId: "completed", title: "Clip edit mới", platform: "TikTok", duration: "0:45", status: "Hoàn thiện", views: 0 });
+  } else if (listKey === "campaigns") {
+    mData.campaigns.push({ name: "Chiến dịch Ads mới", channel: "Facebook Ads", spend: 0, revenue: 0, mess: 0, leads: 0, ctr: 0 });
+  } else if (listKey === "subtasks") {
+    const defaultKpi = (mData.kpis[mData.kpis.length - 1] || mData.kpis[0] || {}).id || "tasksDone";
+    mData.subtasks.push({ kpiId: defaultKpi, title: "Đầu mục công việc mới", channel: "Marketing", date: "2026-12-07", qty: 1, status: "Hoàn thành" });
+  }
+  renderAll(true);
+};
+
+window.updateLogField = function(memberId, listKey, idx, field, value) {
+  if (!canEditMemberTab(memberId)) return;
+  const numFields = ["views", "spend", "revenue", "mess", "leads", "ctr", "qty"];
+  appState.weeks[currentWeek][memberId][listKey][idx][field] = numFields.includes(field)
+    ? (Number(value) || 0)
+    : value;
+  renderAll(true);
+};
+
+window.deleteLogRow = function(memberId, listKey, idx) {
+  if (!canEditMemberTab(memberId)) return;
+  appState.weeks[currentWeek][memberId][listKey].splice(idx, 1);
+  renderAll(true);
+  showToast("Đã xóa dòng chi tiết");
+};
+
+/* Handlers Google Sheets-style Share & Email Login Modal */
+window.openLoginModal = function() {
+  renderLoginModalContent();
+  openModal("modalLogin");
+};
+
+window.openShareModal = function() {
+  renderShareModalContent();
+  openModal("modalShare");
+};
+
+window.handleWeekChange = function(val) {
+  currentWeek = val;
+  renderAll(false);
+  showToast(`Đang xem ${WEEK_LABELS[currentWeek]}`);
+};
+
+window.handleEmailLoginSubmit = function(e) {
+  e.preventDefault();
+  const email = document.getElementById("loginEmailInput").value;
+  const name = document.getElementById("loginNameInput").value;
+  loginWithEmail(email, name);
+};
+
+window.handleAddMemberSubmit = function(e) {
+  e.preventDefault();
+  if (!isOwnerOrAdmin()) {
+    showToast("Chỉ Chủ sở hữu / Quản lý mới có quyền thêm thành viên");
+    return;
+  }
+  const email = document.getElementById("memberEmailInput").value.trim().toLowerCase();
+  const name = document.getElementById("memberNameInput").value.trim();
+  const role = document.getElementById("memberRoleInput").value.trim();
+  const template = document.getElementById("memberTemplateInput").value;
+  const permission = document.getElementById("memberPermInput").value;
+  if (!email || !name || !role) return;
+
+  const existing = appState.members.find(m => m.email.toLowerCase() === email);
+  if (existing) {
+    existing.name = name;
+    existing.role = role;
+    existing.permission = permission;
+    renderAll(true);
+    renderShareModalContent();
+    showToast(`Đã cập nhật thông tin & quyền cho ${email}`);
+    return;
+  }
+
+  const newId = `member_${Date.now()}`;
+  const shortRole = role.split("/")[0].trim().slice(0, 18);
+  const descMap = {
+    content: "Trọng tâm: Số lượng bài đăng tuần, tổng Views quy đổi (× 1.5), ER%, kịch bản và tiến độ xuất bản.",
+    video: "Trọng tâm: Số lượng video edit hoàn thiện, điểm Views từng clip (× 1.5), đúng deadline và tỷ lệ duyệt nhanh.",
+    ads: "Trọng tâm: Lượng Mess, Leads B2B, tối ưu CPL (thấp hơn mục tiêu là tốt), ROAS và CTR trung bình.",
+    general: "Trọng tâm: Hoàn thành các Task KPI phía trên thông qua hệ thống đầu mục chia nhỏ đồng bộ phía dưới."
+  };
+
+  appState.members.push({
+    id: newId,
+    name,
+    shortRole,
+    role,
+    email,
+    permission,
+    template,
+    description: descMap[template] || descMap.general,
+    builtIn: false
+  });
+
+  Object.keys(WEEK_LABELS).forEach(wk => {
+    appState.weeks[wk][newId] = createMemberWeekData(template, 0);
+  });
+
+  document.getElementById("formAddMember").reset();
+  renderAll(true);
+  renderShareModalContent();
+  showToast(`Đã thêm & đồng bộ thành viên ${name} (${email})!`);
+};
+
+window.handleGeneralAccessChange = function(val) {
+  if (!isOwnerOrAdmin()) return;
+  appState.generalAccess = val;
+  saveState(true);
+  showToast("Đã cập nhật quyền truy cập chung");
+};
+
+window.copyShareLink = async function() {
+  const baseUrl = window.location.href.split("#")[0];
+  const encoded = encodeSharePayload(appState);
+  const shareUrl = `${baseUrl}#sync=${encodeURIComponent(encoded)}`;
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    showToast("Đã sao chép đường liên kết đồng bộ! Gửi link này cho thành viên để mở cùng dữ liệu.");
+  } catch (_) {
+    prompt("Sao chép đường liên kết đồng bộ bên dưới:", shareUrl);
+  }
+};
+
+window.downloadSyncJson = function() {
+  const blob = new Blob([JSON.stringify(appState, null, 2)], { type: "application/json;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `VOIDO_KPI_SheetSync_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("Đã tải file đồng bộ .json!");
+};
+
+window.saveAndPullCloudUrl = async function() {
+  const url = document.getElementById("cloudSyncUrlInput").value.trim() || DEFAULT_CLOUD_SYNC_URL;
+  appState.cloudSyncUrl = url;
+  saveLocalOnly();
+  await pullFromCloudEndpoint(false, false);
+  renderShareModalContent();
+};
+
+window.resetCurrentWeek = function() {
+  if (!confirm(`Khôi phục dữ liệu mẫu mặc định cho ${WEEK_LABELS[currentWeek]}?`)) return;
+  const weekIdx = Object.keys(WEEK_LABELS).indexOf(currentWeek);
+  const offset = weekIdx === 3 ? 0 : Math.max(0, weekIdx);
+  appState.members.forEach(m => {
+    appState.weeks[currentWeek][m.id] = createMemberWeekData(m.template, offset);
+  });
+  renderAll(true);
+  showToast("Đã khôi phục dữ liệu mẫu cho tuần này");
+};
+
+function renderShareModalContent() {
+  const adminMode = isOwnerOrAdmin();
+  const addForm = document.getElementById("formAddMember");
+  if (addForm) {
+    addForm.querySelectorAll("input, select, button").forEach(el => {
+      el.disabled = !adminMode;
+    });
+  }
+
+  document.getElementById("generalAccessSelect").value = appState.generalAccess || "link_edit";
+  document.getElementById("generalAccessSelect").disabled = !adminMode;
+  document.getElementById("cloudSyncUrlInput").value = getActiveCloudUrl();
+
+  const peopleListEl = document.getElementById("accessPeopleList");
+  const ownerRow = `
+    <div class="access-person-row">
+      <div class="access-person-meta">
+        <span class="avatar-circle">Q</span>
+        <div>
+          <strong>${escapeHtml(appState.owner.name)}</strong>
+          <small>${escapeHtml(appState.owner.email)}</small>
+        </div>
+      </div>
+      <span class="rank-pill rank-excellent">Chủ sở hữu</span>
+    </div>
+  `;
+
+  const memberRows = appState.members.map(m => {
+    const initial = (m.name || "U").trim().charAt(0).toUpperCase();
+    const permControl = adminMode
+      ? `<select class="select-input" style="font-size:0.76rem; padding:5px 8px;" onchange="changeMemberPermission('${m.id}', this.value)">
+          <option value="editor" ${m.permission === "editor" ? "selected" : ""}>Người chỉnh sửa</option>
+          <option value="admin" ${m.permission === "admin" ? "selected" : ""}>Quản lý</option>
+          <option value="viewer" ${m.permission === "viewer" ? "selected" : ""}>Người xem</option>
+          ${!m.builtIn ? `<option value="remove">Xóa khỏi nhóm</option>` : ""}
+        </select>`
+      : `<span class="rank-pill rank-good">${getRoleDisplayLabel(m.permission)}</span>`;
+
+    return `
+      <div class="access-person-row">
+        <div class="access-person-meta">
+          <span class="avatar-circle">${initial}</span>
+          <div>
+            <strong>${escapeHtml(m.name)} • <span style="color:var(--voido-red)">${escapeHtml(m.role)}</span></strong>
+            <small>${escapeHtml(m.email)}</small>
+          </div>
+        </div>
+        ${permControl}
+      </div>
+    `;
+  }).join("");
+
+  peopleListEl.innerHTML = ownerRow + memberRows;
+}
+
+window.changeMemberPermission = function(memberId, newVal) {
+  if (!isOwnerOrAdmin()) return;
+  if (newVal === "remove") {
+    const target = appState.members.find(m => m.id === memberId);
+    if (!target || target.builtIn) return;
+    if (!confirm(`Xóa quyền truy cập của ${target.name} (${target.email})?`)) {
+      renderShareModalContent();
+      return;
+    }
+    appState.members = appState.members.filter(m => m.id !== memberId);
+    Object.keys(WEEK_LABELS).forEach(wk => delete appState.weeks[wk][memberId]);
+    if (activeTab === memberId) activeTab = "overview";
+    renderAll(true);
+    renderShareModalContent();
+    showToast(`Đã xóa ${target.name} khỏi danh sách chia sẻ`);
+    return;
+  }
+
+  const m = appState.members.find(x => x.id === memberId);
+  if (m) {
+    m.permission = newVal;
+    renderAll(true);
+    renderShareModalContent();
+    showToast(`Đã cập nhật quyền của ${m.name}: ${getRoleDisplayLabel(newVal)}`);
+  }
+};
+
+function renderLoginModalContent() {
+  document.getElementById("loginEmailInput").value = currentUserEmail;
+  document.getElementById("loginNameInput").value = currentUserName;
+
+  const accounts = [
+    { email: appState.owner.email, name: appState.owner.name, roleLabel: "Chủ sở hữu (Toàn quyền)" },
+    ...appState.members.map(m => ({
+      email: m.email,
+      name: `${m.name} (${m.role})`,
+      roleLabel: getRoleDisplayLabel(m.permission)
+    }))
+  ];
+
+  document.getElementById("quickAccountList").innerHTML = accounts.map(acc => {
+    const isCurrent = acc.email.toLowerCase() === currentUserEmail.toLowerCase();
+    const initial = (acc.name || "U").trim().charAt(0).toUpperCase();
+    return `
+      <div class="quick-account-item ${isCurrent ? "active-acc" : ""}" onclick="loginWithEmail('${escapeHtml(acc.email)}', '${escapeHtml(acc.name)}')">
+        <div class="access-person-meta">
+          <span class="avatar-circle">${initial}</span>
+          <div>
+            <strong>${escapeHtml(acc.name)}</strong>
+            <small>${escapeHtml(acc.email)}</small>
+          </div>
+        </div>
+        <span class="rank-pill ${isCurrent ? "rank-excellent" : "rank-good"}">${isCurrent ? "Đang đăng nhập" : acc.roleLabel}</span>
+      </div>
+    `;
+  }).join("");
+}
+
+window.loginWithEmail = function(email, displayName = "") {
+  const cleanEmail = (email || "").trim().toLowerCase();
+  if (!cleanEmail) return;
+  currentUserEmail = cleanEmail;
+  const matchedMember = appState.members.find(m => m.email.toLowerCase() === cleanEmail);
+  if (cleanEmail === appState.owner.email.toLowerCase()) {
+    currentUserName = appState.owner.name;
+  } else if (matchedMember) {
+    currentUserName = matchedMember.name;
+  } else {
+    currentUserName = displayName.trim() || cleanEmail.split("@")[0];
+  }
+
+  localStorage.setItem(LOGIN_EMAIL_KEY, currentUserEmail);
+  localStorage.setItem(LOGIN_NAME_KEY, currentUserName);
+
+  if (matchedMember) {
+    activeTab = matchedMember.id;
+  }
+
+  closeModal("modalLogin");
+  renderAll(false);
+  showToast(`Đã đăng nhập với email: ${currentUserEmail}`);
+};
+
+window.switchTab = function(tabName) {
+  activeTab = tabName;
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${tabName}`));
+};
+
+window.openModal = function(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add("open");
+};
+
+window.closeModal = function(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove("open");
+};
+
+/* Xuất báo cáo CSV chuẩn UTF-8 BOM cho Excel */
+window.exportCSV = function() {
+  const weekObj = appState.weeks[currentWeek];
+  syncWeekMetrics(weekObj);
+
+  const rows = [
+    ["VOIDO COFFEE ROASTER — BÁO CÁO KPI MARKETING", WEEK_LABELS[currentWeek]],
+    [],
+    ["Nhân sự", "Vị trí", "Email", "Hạng mục KPI", "Đơn vị", "Mục tiêu", "Thực tế", "Trọng số (%)", "Hoàn thành (%)", "Điểm quy đổi (%)"]
+  ];
+
+  appState.members.forEach(m => {
+    const mData = weekObj[m.id];
+    mData.kpis.forEach(item => {
+      const res = calcKpiItem(item);
+      rows.push([m.name, m.role, m.email, item.name, item.unit, item.target, item.actual, item.weight, res.completion, res.weightedScore]);
+    });
+    rows.push([m.name, m.role, m.email, "TỔNG ĐIỂM KPI", "%", 100, "", 100, "", calcMemberScore(mData.kpis)]);
+    rows.push([]);
+  });
+
+  const csvContent = "\uFEFF" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `VOIDO_KPI_Marketing_${currentWeek}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("Đã xuất file CSV thành công!");
+};
+
+/* Khởi tạo sự kiện & Tự động đồng bộ Cloud */
+document.addEventListener("DOMContentLoaded", () => {
+  const savedLogo = localStorage.getItem(LOGO_STORAGE_KEY);
+  if (savedLogo) {
+    document.getElementById("brandLogo").src = savedLogo;
+  }
+
+  const logoUploadEl = document.getElementById("logoUpload");
+  if (logoUploadEl) {
+    logoUploadEl.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById("brandLogo").src = ev.target.result;
+        try {
+          localStorage.setItem(LOGO_STORAGE_KEY, ev.target.result);
+        } catch (_) {}
+        showToast("Đã cập nhật logo thương hiệu!");
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const syncFileEl = document.getElementById("syncJsonFileInput");
+  if (syncFileEl) {
+    syncFileEl.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const remote = JSON.parse(ev.target.result);
+          appState = mergeTwoStates(appState, remote);
+          renderAll(true);
+          renderShareModalContent();
+          showToast("Đã gộp & đồng bộ dữ liệu thành viên thành công!");
+        } catch (_) {
+          showToast("File JSON không hợp lệ");
+        }
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  // Hiển thị giao diện ngay (không đẩy đè lên Cloud), sau đó kéo bản mới nhất từ Google Sheets
+  renderAll(false);
+  pullFromCloudEndpoint(true, false);
+
+  // Tự động kéo dữ liệu mới khi quay lại tab hoặc mỗi 20 giây
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      pullFromCloudEndpoint(false, true);
+    }
+  });
+  setInterval(() => {
+    if (document.visibilityState === "visible") {
+      pullFromCloudEndpoint(false, true);
+    }
+  }, 20000);
+});
