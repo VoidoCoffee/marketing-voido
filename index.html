@@ -3,218 +3,413 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VOIDO COFFEE ROASTER — Marketing KPI Tracker</title>
-  <link rel="icon" type="image/png" href="assets/logo-voido.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <title>VOIDO COFFEE ROASTER — Marketing KPI ERP</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand-group">
-        <label class="logo-wrapper" title="Nhấn để thay ảnh logo tùy chỉnh">
-          <img id="brandLogo" src="assets/logo-voido.png" alt="VOIDO COFFEE ROASTER Logo" />
-          <input type="file" id="logoUpload" accept="image/*" hidden />
-        </label>
-        <div class="brand-text">
-          <h1>VOIDO COFFEE ROASTER</h1>
-          <p>Marketing Team KPI Tracker • B2B Coffee Roastery</p>
-        </div>
+  <!-- MÀN HÌNH ĐĂNG NHẬP THEO CHỨC DANH -->
+  <div id="login-screen" class="login-wrapper">
+    <form id="login-form" class="login-card">
+      <div class="brand-pill">B2B COFFEE ROASTERY ERP</div>
+      <h1>VOIDO COFFEE ROASTER</h1>
+      <p>Hệ thống Quản trị KPI &amp; Doanh thu Phòng Marketing (12/2026 – 12/2027)</p>
+
+      <div class="form-group" style="margin-bottom: 14px;">
+        <label for="login-email">Email chức danh (@caphevoido.com)</label>
+        <input
+          type="email"
+          id="login-email"
+          placeholder="marketing.manager@caphevoido.com"
+          autocomplete="username"
+          required
+        />
       </div>
 
-      <div class="topbar-controls">
-        <div class="control-item">
-          <label for="accountSelector">Tài khoản:</label>
-          <select id="accountSelector" class="select-input" title="Chọn tài khoản làm việc"></select>
-        </div>
-
-        <div class="control-item">
-          <label for="weekSelector">Kỳ báo cáo:</label>
-          <select id="weekSelector" class="select-input">
-            <option value="w1">Tuần 1 (01/12 - 07/12/2026)</option>
-            <option value="w2">Tuần 2 (08/12 - 14/12/2026)</option>
-            <option value="w3">Tuần 3 (15/12 - 21/12/2026)</option>
-            <option value="w4">Tuần 4 (22/12 - 28/12/2026)</option>
-          </select>
-        </div>
-
-        <button id="btnOpenAddMember" class="btn btn-primary" title="Thêm thành viên mới vào team Marketing">
-          + Thành viên
-        </button>
-        <button id="btnOpenSync" class="btn btn-outline" title="Đồng bộ & gộp dữ liệu làm việc chung giữa nhiều tài khoản">
-          Đồng bộ Team
-        </button>
-        <button id="btnExportCSV" class="btn btn-outline" title="Xuất báo cáo tuần ra file CSV chuẩn Excel">
-          Xuất CSV
-        </button>
-        <button id="btnResetWeek" class="btn btn-ghost" title="Khôi phục dữ liệu mẫu cho tuần đang chọn">
-          Reset tuần
-        </button>
-      </div>
-    </div>
-
-    <nav class="nav-tabs" id="navTabs" aria-label="Điều hướng nhân sự"></nav>
-  </header>
-
-  <main class="container">
-    <!-- TAB 1: TỔNG QUAN TEAM -->
-    <section id="tab-overview" class="tab-panel active">
-      <div class="kpi-summary-grid" id="overviewCards"></div>
-
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2>Bảng Xếp Hạng Hiệu Suất Tuần</h2>
-            <p class="subtitle">Tự động tổng hợp từ trọng số KPI và nhật ký công việc của tất cả thành viên</p>
-          </div>
-          <div class="kpi-header-actions">
-            <span class="badge-period" id="currentWeekBadge">Tuần 1</span>
-          </div>
-        </div>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Nhân sự</th>
-                <th>Vị trí</th>
-                <th>Chỉ số trọng tâm</th>
-                <th>Tiến độ KPI</th>
-                <th>Điểm KPI (%)</th>
-                <th>Xếp loại</th>
-                <th>Chi tiết</th>
-              </tr>
-            </thead>
-            <tbody id="leaderboardBody"></tbody>
-          </table>
-        </div>
+      <div class="form-group" style="margin-bottom: 18px;">
+        <label for="login-password">Mật khẩu</label>
+        <input
+          type="password"
+          id="login-password"
+          placeholder="••••••••"
+          autocomplete="current-password"
+          required
+        />
       </div>
 
-      <div class="charts-grid">
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h3>So Sánh % Hoàn Thành KPI</h3>
-              <p class="subtitle">Mục tiêu chuẩn: 100% (trần tính thưởng 150%)</p>
-            </div>
-          </div>
-          <div class="chart-box">
-            <canvas id="kpiBarChart"></canvas>
-          </div>
-        </div>
+      <button type="submit" id="login-submit-btn" class="btn btn-primary" style="width: 100%;">
+        Đăng nhập hệ thống
+      </button>
 
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h3>Tỷ Trọng Điểm Views Quy Đổi (× 1.5)</h3>
-              <p class="subtitle">Đóng góp độ phủ từ các thành viên sản xuất nội dung & video</p>
-            </div>
-          </div>
-          <div class="chart-box">
-            <canvas id="viewsDoughnutChart"></canvas>
-          </div>
-        </div>
+      <div class="quick-roles-hint">
+        <span>Tài khoản chức danh:</span>
+        <code>marketing.manager@caphevoido.com</code>
+        <code>content.marketing@caphevoido.com</code>
+        <code>video.editor@caphevoido.com</code>
+        <code>performance.ads@caphevoido.com</code>
       </div>
-    </section>
 
-    <!-- DYNAMIC MEMBER PANELS -->
-    <div id="memberPanelsContainer"></div>
-  </main>
-
-  <!-- MODAL: THÊM THÀNH VIÊN MỚI -->
-  <div id="modalAddMember" class="modal-backdrop" aria-hidden="true">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div>
-          <h3>Thêm Thành Viên Mới</h3>
-          <p class="subtitle">Tạo không gian theo dõi KPI & tài khoản làm việc chung cho nhân sự mới</p>
-        </div>
-        <button type="button" class="btn-icon-del" onclick="closeModal('modalAddMember')">✕</button>
-      </div>
-      <form id="formAddMember" class="modal-form">
-        <div class="form-grid">
-          <div class="form-group">
-            <label for="memberNameInput">Họ và tên *</label>
-            <input type="text" id="memberNameInput" class="table-input" placeholder="Ví dụ: Minh Quân" required />
-          </div>
-          <div class="form-group">
-            <label for="memberRoleInput">Vị trí / Chức danh *</label>
-            <input type="text" id="memberRoleInput" class="table-input" placeholder="Ví dụ: Social Media / Seeding" required />
-          </div>
-          <div class="form-group">
-            <label for="memberEmailInput">Tài khoản / Email làm việc *</label>
-            <input type="text" id="memberEmailInput" class="table-input" placeholder="quan@voidocoffee.vn" required />
-          </div>
-          <div class="form-group">
-            <label for="memberPermInput">Quyền hạn tài khoản</label>
-            <select id="memberPermInput" class="table-input">
-              <option value="member">Thành viên (Chỉnh sửa KPI & nhật ký của mình)</option>
-              <option value="admin">Quản lý (Toàn quyền chỉnh sửa cả team)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-group" style="margin-top:12px;">
-          <label for="memberTemplateInput">Bộ KPI & Nhật ký khởi tạo</label>
-          <select id="memberTemplateInput" class="table-input">
-            <option value="content">Content Marketing (Bài đăng tuần, Views × 1.5, ER%, Kịch bản)</option>
-            <option value="video">Video Editor (Video hoàn thiện, Views clip × 1.5, Deadline)</option>
-            <option value="ads">Performance Ads (Mess, Leads, CPL ≤ mục tiêu, ROAS, CTR%)</option>
-            <option value="general">Marketing Tổng hợp (Đầu việc tuần, Đúng hạn, Chất lượng)</option>
-          </select>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" onclick="closeModal('modalAddMember')">Hủy</button>
-          <button type="submit" class="btn btn-primary">Tạo thành viên</button>
-        </div>
-      </form>
-    </div>
+      <p id="login-error" class="error-text"></p>
+    </form>
   </div>
 
-  <!-- MODAL: ĐỒNG BỘ & GỘP DỮ LIỆU NHIỀU TÀI KHOẢN -->
-  <div id="modalSync" class="modal-backdrop" aria-hidden="true">
-    <div class="modal-card modal-card-lg">
-      <div class="modal-header">
-        <div>
-          <h3>Đồng Bộ Dữ Liệu Làm Việc Chung</h3>
-          <p class="subtitle">Chia sẻ và gộp tiến độ KPI giữa nhiều tài khoản / thiết bị khác nhau</p>
-        </div>
-        <button type="button" class="btn-icon-del" onclick="closeModal('modalSync')">✕</button>
+  <!-- ỨNG DỤNG ERP CHÍNH -->
+  <div id="app-screen" class="hidden">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h1>VOIDO COFFEE ROASTER — MARKETING KPI ERP</h1>
+        <span>Trần thưởng KPI: 150% • Doanh thu Chuyển đổi &amp; Shopee TMĐT • Đồng bộ Realtime</span>
       </div>
-
-      <div class="sync-section">
-        <h4>1. Xuất gói dữ liệu hiện tại để gửi cho thành viên / quản lý</h4>
-        <div class="sync-actions">
-          <button type="button" class="btn btn-primary btn-sm" id="btnCopySyncCode">Sao chép mã đồng bộ</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btnDownloadSyncFile">Tải file đồng bộ (.json)</button>
-        </div>
+      <div class="topbar-actions">
+        <span id="user-badge" class="user-badge">Chức danh: --</span>
+        <button id="logout-btn" type="button" class="btn btn-outline">Đăng xuất</button>
       </div>
+    </header>
 
-      <div class="sync-section">
-        <h4>2. Nhập & Gộp dữ liệu từ tài khoản khác</h4>
-        <p class="subtitle" style="margin-bottom:8px;">Dán mã đồng bộ JSON hoặc chọn file <code>.json</code> từ đồng nghiệp. Hệ thống sẽ tự động gộp thành viên mới và cập nhật số liệu từng nhân sự.</p>
-        <textarea id="syncImportText" class="sync-textarea" rows="5" placeholder='Dán chuỗi JSON đồng bộ vào đây...'></textarea>
-        <div class="sync-actions" style="margin-top:10px;">
-          <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-            Chọn file .json
-            <input type="file" id="syncFileInput" accept=".json,application/json" hidden />
-          </label>
-          <button type="button" class="btn btn-primary btn-sm" id="btnMergeSyncData">Gộp dữ liệu vào bảng</button>
-        </div>
+    <div class="filter-bar">
+      <nav class="tabs" aria-label="Điều hướng bộ phận">
+        <button type="button" class="tab-btn active" data-tab="summary">Tổng hợp Marketing</button>
+        <button type="button" class="tab-btn" data-tab="content_marketing">Content Marketing</button>
+        <button type="button" class="tab-btn" data-tab="video_editor">Video Editor</button>
+        <button type="button" class="tab-btn" data-tab="performance_ads">Performance Ads</button>
+      </nav>
+
+      <div class="period-control">
+        <span class="legend-tag"><i class="dot-blue"></i> Nhập liệu</span>
+        <span class="legend-tag"><i class="dot-red"></i> Tự động tính</span>
+        <label for="period-select">Kỳ báo cáo:</label>
+        <select id="period-select"></select>
       </div>
     </div>
+
+    <main class="container">
+      <!-- TAB 1: TỔNG HỢP MARKETING -->
+      <section id="tab-summary" class="tab-content">
+        <div class="cards-grid" id="executive-cards"></div>
+
+        <div class="panel">
+          <div class="panel-header">1. CHỈ TIÊU ĐÁNH GIÁ TOÀN TEAM MARKETING TRONG THÁNG</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>Hạng mục chỉ tiêu đánh giá Team</th>
+                  <th>Vị trí phụ trách</th>
+                  <th>Đơn vị</th>
+                  <th>Chỉ tiêu tháng</th>
+                  <th>Thực đạt tháng</th>
+                  <th>% Hoàn thành</th>
+                  <th>Đánh giá</th>
+                </tr>
+              </thead>
+              <tbody id="team-targets-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">2. BẢNG TỔNG HỢP ĐIỂM KPI THEO CHỨC DANH (THÁNG ĐANG CHỌN)</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>Chức danh (Job Title)</th>
+                  <th>Chỉ số trọng tâm tháng</th>
+                  <th>Trọng số chuẩn</th>
+                  <th>Điểm KPI tháng (%)</th>
+                  <th>Xếp loại KPI</th>
+                </tr>
+              </thead>
+              <tbody id="role-summary-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">3. THEO DÕI ĐIỂM KPI &amp; DOANH THU 13 THÁNG (12/2026 – 12/2027)</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kỳ tháng</th>
+                  <th>KPI Team (%)</th>
+                  <th>Xếp loại</th>
+                  <th>Views Video</th>
+                  <th>Mess / Leads</th>
+                  <th>DT Chuyển đổi (VNĐ)</th>
+                  <th>DT Shopee (VNĐ)</th>
+                  <th>Tổng Doanh thu (VNĐ)</th>
+                </tr>
+              </thead>
+              <tbody id="yearly-trend-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: CONTENT MARKETING -->
+      <section id="tab-content_marketing" class="tab-content hidden">
+        <div class="panel">
+          <div class="panel-header">1. NHẬT KÝ BÀI ĐĂNG &amp; TASK CONTENT THEO NGÀY</div>
+          <form id="form-content" class="entry-form">
+            <div class="form-group">
+              <label>Ngày đăng</label>
+              <input type="date" name="publish_date" required />
+            </div>
+            <div class="form-group">
+              <label>Thuộc Task KPI</label>
+              <select name="task_category" required>
+                <option value="Bài đăng Social / Zalo / Web">Bài đăng Social / Zalo / Web</option>
+                <option value="Kịch bản video / Bài PR B2B">Kịch bản video / Bài PR B2B</option>
+                <option value="Tương tác tự nhiên / Seeding">Tương tác tự nhiên / Seeding</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tiêu đề bài đăng / Nội dung công việc</label>
+              <input type="text" name="title" placeholder="VD: Giới thiệu hạt Fine Robusta Voido..." required />
+            </div>
+            <div class="form-group">
+              <label>Kênh triển khai</label>
+              <select name="channel" required>
+                <option value="Facebook">Facebook</option>
+                <option value="TikTok">TikTok</option>
+                <option value="Zalo OA">Zalo OA</option>
+                <option value="Website">Website</option>
+                <option value="Instagram">Instagram</option>
+                <option value="Group Seeding">Group Seeding</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Views / Lượt tương tác</label>
+              <input type="number" name="views_or_interactions" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label>Trạng thái</label>
+              <select name="status" required>
+                <option value="Đã đăng">Đã đăng</option>
+                <option value="Đang duyệt">Đang duyệt</option>
+                <option value="Đang viết">Đang viết</option>
+              </select>
+            </div>
+            <div class="form-group form-submit">
+              <button type="submit" class="btn btn-primary">+ Lưu task Content</button>
+            </div>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ngày đăng</th>
+                  <th>Thuộc Task KPI</th>
+                  <th>Tiêu đề bài đăng / Nội dung</th>
+                  <th>Kênh</th>
+                  <th>Views / SL</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="logs-content-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">2. BẢNG CHẤM ĐIỂM KPI — CONTENT MARKETING (TRẦN THƯỞNG 150%)</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>Hạng mục KPI</th>
+                  <th>Đơn vị</th>
+                  <th>Trọng số</th>
+                  <th>Chỉ tiêu tháng</th>
+                  <th>Thực đạt tháng</th>
+                  <th>% Hoàn thành (Trần 150%)</th>
+                  <th>Điểm quy đổi (%)</th>
+                </tr>
+              </thead>
+              <tbody id="scorecard-content_marketing-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: VIDEO EDITOR -->
+      <section id="tab-video_editor" class="tab-content hidden">
+        <div class="panel">
+          <div class="panel-header">1. NHẬT KÝ VIDEO EDIT HOÀN THIỆN &amp; LƯỢT VIEWS TỪNG CLIP</div>
+          <form id="form-video" class="entry-form">
+            <div class="form-group">
+              <label>Ngày bàn giao</label>
+              <input type="date" name="delivery_date" required />
+            </div>
+            <div class="form-group">
+              <label>Thuộc Task KPI</label>
+              <select name="task_category" required>
+                <option value="Video Short-form (TikTok/Reels)">Video Short-form (TikTok/Reels)</option>
+                <option value="Video Ads / Review B2B">Video Ads / Review B2B</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tên Video / Mã Clip</label>
+              <input type="text" name="video_title" placeholder="VD: Clip 09 - Quy trình rang mộc" required />
+            </div>
+            <div class="form-group">
+              <label>Kênh đăng</label>
+              <select name="channel" required>
+                <option value="TikTok">TikTok</option>
+                <option value="Facebook Reels">Facebook Reels</option>
+                <option value="YouTube Shorts">YouTube Shorts</option>
+                <option value="Ads Campaign">Ads Campaign</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Lượt Views thực tế</label>
+              <input type="number" name="actual_views" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label>Trạng thái</label>
+              <select name="status" required>
+                <option value="Hoàn thiện">Hoàn thiện</option>
+                <option value="Đang chỉnh sửa">Đang chỉnh sửa</option>
+                <option value="Chờ duyệt">Chờ duyệt</option>
+              </select>
+            </div>
+            <div class="form-group form-submit">
+              <button type="submit" class="btn btn-primary">+ Lưu clip Video</button>
+            </div>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ngày bàn giao</th>
+                  <th>Thuộc Task KPI</th>
+                  <th>Tên Video / Mã Clip</th>
+                  <th>Kênh đăng</th>
+                  <th>Lượt Views thực tế</th>
+                  <th>Mốc Viral (&ge;10k)</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="logs-video-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">2. BẢNG CHẤM ĐIỂM KPI — VIDEO EDITOR (TRẦN THƯỞNG 150%)</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>Hạng mục KPI</th>
+                  <th>Đơn vị</th>
+                  <th>Trọng số</th>
+                  <th>Chỉ tiêu tháng</th>
+                  <th>Thực đạt tháng</th>
+                  <th>% Hoàn thành (Trần 150%)</th>
+                  <th>Điểm quy đổi (%)</th>
+                </tr>
+              </thead>
+              <tbody id="scorecard-video_editor-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: PERFORMANCE ADS -->
+      <section id="tab-performance_ads" class="tab-content hidden">
+        <div class="panel">
+          <div class="panel-header">1. NHẬT KÝ CHỈ SỐ CHẠY QUẢNG CÁO &amp; DOANH THU TMĐT SHOPEE</div>
+          <form id="form-ads" class="entry-form">
+            <div class="form-group">
+              <label>Ngày chạy Ads</label>
+              <input type="date" name="ad_date" required />
+            </div>
+            <div class="form-group">
+              <label>Kênh / Chiến dịch</label>
+              <select name="campaign_channel" required>
+                <option value="Facebook Mess - Sỉ Cà Phê">Facebook Mess - Sỉ Cà Phê</option>
+                <option value="Facebook Lead - Mở Quán">Facebook Lead - Mở Quán</option>
+                <option value="TikTok Ads - Hạt Rang Xay">TikTok Ads - Hạt Rang Xay</option>
+                <option value="Google Search - B2B Roastery">Google Search - B2B Roastery</option>
+                <option value="Shopee Ads - Gian Hàng Chính Hãng">Shopee Ads - Gian Hàng Chính Hãng</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Ngân sách chi (VNĐ)</label>
+              <input type="number" name="ad_spend" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label>Số lượng Mess</label>
+              <input type="number" name="mess_count" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label>Số lượng Lead</label>
+              <input type="number" name="lead_count" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label>DT Chuyển đổi (VNĐ)</label>
+              <input type="number" name="conversion_revenue" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label>DT Shopee TMĐT (VNĐ)</label>
+              <input type="number" name="ecommerce_revenue" min="0" value="0" required />
+            </div>
+            <div class="form-group form-submit">
+              <button type="submit" class="btn btn-primary">+ Lưu chỉ số Ads</button>
+            </div>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ngày chạy</th>
+                  <th>Kênh / Chiến dịch</th>
+                  <th>Ngân sách chi</th>
+                  <th>Mess</th>
+                  <th>Lead</th>
+                  <th>CPL (VNĐ)</th>
+                  <th>DT Chuyển đổi</th>
+                  <th>DT Shopee</th>
+                  <th>ROAS</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="logs-ads-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">2. BẢNG CHẤM ĐIỂM KPI — PERFORMANCE ADS (TRẦN THƯỞNG 150%)</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>Hạng mục KPI</th>
+                  <th>Đơn vị</th>
+                  <th>Trọng số</th>
+                  <th>Chỉ tiêu tháng</th>
+                  <th>Thực đạt tháng</th>
+                  <th>% Hoàn thành (Trần 150%)</th>
+                  <th>Điểm quy đổi (%)</th>
+                </tr>
+              </thead>
+              <tbody id="scorecard-performance_ads-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
   </div>
 
-  <footer class="footer">
-    <p>© 2026 VOIDO COFFEE ROASTER • Marketing KPI Tracker • Hỗ trợ đa tài khoản & tự động chia tỷ trọng 100%</p>
-  </footer>
-
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-  <script src="js/data.js"></script>
-  <script src="js/app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
