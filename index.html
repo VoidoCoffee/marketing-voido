@@ -3,218 +3,1000 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VOIDO COFFEE ROASTER — Marketing KPI Tracker</title>
-  <link rel="icon" type="image/png" href="assets/logo-voido.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <title>VOIDO COFFEE ROASTER — Marketing KPI ERP</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand-group">
-        <label class="logo-wrapper" title="Nhấn để thay ảnh logo tùy chỉnh">
-          <img id="brandLogo" src="assets/logo-voido.png" alt="VOIDO COFFEE ROASTER Logo" />
-          <input type="file" id="logoUpload" accept="image/*" hidden />
-        </label>
-        <div class="brand-text">
-          <h1>VOIDO COFFEE ROASTER</h1>
-          <p>Marketing Team KPI Tracker • B2B Coffee Roastery</p>
-        </div>
+  <!-- MÀN HÌNH ĐĂNG NHẬP THEO CHỨC DANH -->
+  <div id="login-screen" class="login-wrapper">
+    <form id="login-form" class="login-card">
+      <div class="brand-pill">B2B COFFEE ROASTERY ERP</div>
+      <h1>VOIDO COFFEE ROASTER</h1>
+      <p>Hệ thống Quản trị Task Linh Hoạt, KPI Riêng &amp; Doanh thu Marketing (12/2026 – 12/2027)</p>
+
+      <div class="form-group" style="margin-bottom: 14px;">
+        <label for="login-email">Email chức danh (@caphevoido.com)</label>
+        <input
+          type="email"
+          id="login-email"
+          placeholder="marketing.manager@caphevoido.com"
+          autocomplete="username"
+          required
+        />
       </div>
 
-      <div class="topbar-controls">
-        <div class="control-item">
-          <label for="accountSelector">Tài khoản:</label>
-          <select id="accountSelector" class="select-input" title="Chọn tài khoản làm việc"></select>
-        </div>
+      <div class="form-group" style="margin-bottom: 18px;">
+        <label for="login-password">Mật khẩu</label>
+        <input
+          type="password"
+          id="login-password"
+          placeholder="••••••••"
+          autocomplete="current-password"
+          required
+        />
+      </div>
 
-        <div class="control-item">
-          <label for="weekSelector">Kỳ báo cáo:</label>
-          <select id="weekSelector" class="select-input">
-            <option value="w1">Tuần 1 (01/12 - 07/12/2026)</option>
-            <option value="w2">Tuần 2 (08/12 - 14/12/2026)</option>
-            <option value="w3">Tuần 3 (15/12 - 21/12/2026)</option>
-            <option value="w4">Tuần 4 (22/12 - 28/12/2026)</option>
-          </select>
-        </div>
+      <button type="submit" id="login-submit-btn" class="btn btn-primary" style="width: 100%;">
+        Đăng nhập hệ thống
+      </button>
 
-        <button id="btnOpenAddMember" class="btn btn-primary" title="Thêm thành viên mới vào team Marketing">
-          + Thành viên
+      <div class="quick-roles-hint">
+        <span>Phân quyền truy cập theo chức danh:</span>
+        <div><code>marketing.manager@caphevoido.com</code> — Toàn quyền quản trị &amp; thêm thành viên</div>
+        <div><code>content.marketing@caphevoido.com</code> — Bộ phận Content Marketing</div>
+        <div><code>video.editor@caphevoido.com</code> — Bộ phận Video Editor</div>
+        <div><code>performance.ads@caphevoido.com</code> — Bộ phận Performance Ads</div>
+        <div style="font-style:italic;margin-top:2px;">* Các thành viên mới được thêm sẽ tự động mở tab &amp; bộ KPI riêng khi đăng nhập.</div>
+      </div>
+
+      <p id="login-error" class="error-text"></p>
+    </form>
+  </div>
+
+  <!-- ỨNG DỤNG ERP CHÍNH -->
+  <div id="app-screen" class="hidden">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h1>VOIDO COFFEE ROASTER — MARKETING KPI ERP</h1>
+        <span>Overview từng bộ phận • Thêm nhân viên &amp; Set KPI riêng • Task phát sinh tự động • Trần 150%</span>
+      </div>
+      <div class="topbar-actions">
+        <span id="user-badge" class="user-badge">Chức danh: --</span>
+        <span id="permission-badge" class="permission-badge">Phân quyền: --</span>
+        <button id="logout-btn" type="button" class="btn btn-outline">Đăng xuất</button>
+      </div>
+    </header>
+
+    <div id="schema-warning-banner" class="warning-banner hidden">
+      ⚠️ Database Supabase chưa chạy bản nâng cấp <code>schema.sql</code> v5. Hãy chạy file <code>supabase/schema.sql</code> mới nhất trong SQL Editor để kích hoạt đầy đủ tính năng Thêm Thành Viên &amp; KPI Riêng.
+    </div>
+
+    <div class="filter-bar">
+      <!-- Thanh Tab động: Gồm 4 tab chuẩn + tự động sinh thêm tab cho các thành viên mới được thêm -->
+      <nav class="tabs" id="main-tabs-nav" aria-label="Điều hướng bộ phận">
+        <button type="button" class="tab-btn hidden" data-tab="summary">Tổng hợp Marketing</button>
+        <button type="button" class="tab-btn hidden" data-tab="content_marketing">Content Marketing</button>
+        <button type="button" class="tab-btn hidden" data-tab="video_editor">Video Editor</button>
+        <button type="button" class="tab-btn hidden" data-tab="performance_ads">Performance Ads</button>
+        <span id="dynamic-role-tabs" style="display:contents;"></span>
+      </nav>
+
+      <div class="period-control">
+        <button type="button" id="btn-open-members-modal" class="btn btn-primary btn-sm hidden">
+          👥 Quản lý Thành viên &amp; KPI riêng
         </button>
-        <button id="btnOpenSync" class="btn btn-outline" title="Đồng bộ & gộp dữ liệu làm việc chung giữa nhiều tài khoản">
-          Đồng bộ Team
+        <button type="button" id="btn-open-targets-modal" class="btn btn-secondary btn-sm hidden">
+          🎯 Điều chỉnh Chỉ tiêu KPI
         </button>
-        <button id="btnExportCSV" class="btn btn-outline" title="Xuất báo cáo tuần ra file CSV chuẩn Excel">
-          Xuất CSV
-        </button>
-        <button id="btnResetWeek" class="btn btn-ghost" title="Khôi phục dữ liệu mẫu cho tuần đang chọn">
-          Reset tuần
-        </button>
+        <span class="legend-tag"><i class="dot-blue"></i> Nhập liệu</span>
+        <span class="legend-tag"><i class="dot-red"></i> Tự động tính</span>
+        <label for="period-select">Kỳ báo cáo:</label>
+        <select id="period-select"></select>
       </div>
     </div>
 
-    <nav class="nav-tabs" id="navTabs" aria-label="Điều hướng nhân sự"></nav>
-  </header>
+    <main class="container" id="main-container">
+      <!-- ===================================================================
+           TAB 1: TỔNG HỢP MARKETING (CHỈ MARKETING MANAGER)
+           =================================================================== -->
+      <section id="tab-summary" class="tab-content hidden">
+        <div class="cards-grid" id="executive-cards"></div>
 
-  <main class="container">
-    <!-- TAB 1: TỔNG QUAN TEAM -->
-    <section id="tab-overview" class="tab-panel active">
-      <div class="kpi-summary-grid" id="overviewCards"></div>
-
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2>Bảng Xếp Hạng Hiệu Suất Tuần</h2>
-            <p class="subtitle">Tự động tổng hợp từ trọng số KPI và nhật ký công việc của tất cả thành viên</p>
+        <div class="panel">
+          <div class="panel-header">
+            <span>1. CHỈ TIÊU ĐÁNH GIÁ TOÀN TEAM MARKETING TRONG THÁNG (CỐ ĐỊNH &amp; PHÁT SINH)</span>
           </div>
-          <div class="kpi-header-actions">
-            <span class="badge-period" id="currentWeekBadge">Tuần 1</span>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>Hạng mục chỉ tiêu đánh giá Team</th>
+                  <th>Vị trí phụ trách</th>
+                  <th>Đơn vị</th>
+                  <th>Chỉ tiêu tháng</th>
+                  <th>Thực đạt tháng</th>
+                  <th>% Hoàn thành</th>
+                  <th>Đánh giá</th>
+                </tr>
+              </thead>
+              <tbody id="team-targets-tbody"></tbody>
+            </table>
           </div>
         </div>
-        <div class="table-responsive">
-          <table class="data-table">
+
+        <div class="panel">
+          <div class="panel-header">
+            <span>2. BẢNG TỔNG HỢP ĐIỂM KPI THEO TỪNG THÀNH VIÊN / CHỨC DANH (THÁNG ĐANG CHỌN)</span>
+            <div class="panel-header-actions">
+              <button type="button" class="btn btn-light btn-sm" id="btn-summary-add-member">
+                + Thêm Thành viên &amp; Set KPI riêng
+              </button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>Thành viên / Chức danh</th>
+                  <th>Chỉ số trọng tâm &amp; Task phát sinh</th>
+                  <th>KPI Riêng (%)</th>
+                  <th>Điểm Task phát sinh</th>
+                  <th>Tổng điểm KPI (%)</th>
+                  <th>Xếp loại KPI</th>
+                </tr>
+              </thead>
+              <tbody id="role-summary-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span>3. THEO DÕI ĐIỂM KPI &amp; DOANH THU 13 THÁNG (12/2026 – 12/2027)</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kỳ tháng</th>
+                  <th>KPI Team (%)</th>
+                  <th>Xếp loại</th>
+                  <th>Task phát sinh</th>
+                  <th>Views Video</th>
+                  <th>Mess / Leads</th>
+                  <th>DT Chuyển đổi (VNĐ)</th>
+                  <th>DT Shopee (VNĐ)</th>
+                  <th>Tổng Doanh thu (VNĐ)</th>
+                </tr>
+              </thead>
+              <tbody id="yearly-trend-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           TAB 2: CONTENT MARKETING
+           =================================================================== -->
+      <section id="tab-content_marketing" class="tab-content hidden">
+        <!-- PHẦN OVERVIEW TỔNG HỢP TASK CỦA BỘ PHẬN CONTENT MARKETING -->
+        <div class="dept-overview-header">
+          <div>
+            <h2>OVERVIEW TỔNG HỢP — CONTENT MARKETING</h2>
+            <span>Tổng quan tiến độ task, sản lượng bài đăng/kịch bản, tương tác và task phát sinh trong kỳ</span>
+          </div>
+          <span class="dept-overview-badge" id="overview-badge-content_marketing">Kỳ: 12/2026</span>
+        </div>
+        <div class="cards-grid" id="overview-cards-content_marketing"></div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span>1. THÊM TASK CONTENT MARKETING (CHỌN CÓ SẴN HOẶC GÕ TRỰC TIẾP LOẠI TASK MỚI)</span>
+            <div class="panel-header-actions">
+              <button type="button" class="btn btn-light btn-sm" data-manage-catalog="content_marketing">
+                ⚙️ Quản lý Danh mục Gợi ý
+              </button>
+            </div>
+          </div>
+
+          <form id="form-content" class="entry-form">
+            <div class="form-group">
+              <label>Ngày thực hiện</label>
+              <input type="date" name="publish_date" required />
+            </div>
+            <div class="form-group">
+              <label>Loại Task (Chọn hoặc gõ mới tự do)</label>
+              <input
+                type="text"
+                name="task_category"
+                id="input-content-task_type"
+                list="datalist-content-task_type"
+                placeholder="Chọn hoặc nhập loại task mới..."
+                required
+              />
+              <datalist id="datalist-content-task_type"></datalist>
+            </div>
+            <div class="form-group form-span-2">
+              <label>Tên Task / Nội dung công việc cụ thể</label>
+              <input type="text" name="title" placeholder="VD: Thiết kế POSM khai trương / Viết bài Arabica Cầu Đất..." required />
+            </div>
+            <div class="form-group">
+              <label>Kênh (Chọn hoặc gõ mới)</label>
+              <input
+                type="text"
+                name="channel"
+                id="input-content-channel"
+                list="datalist-content-channel"
+                placeholder="Facebook, Zalo, Canva..."
+                required
+              />
+              <datalist id="datalist-content-channel"></datalist>
+            </div>
+            <div class="form-group">
+              <label>Chế độ tính KPI</label>
+              <select name="kpi_metric_code" id="select-content-kpi_mode">
+                <option value="AUTO">Tự động nhận diện theo Loại Task</option>
+                <option value="ADHOC_KPI">Task phát sinh (Cộng điểm KPI riêng)</option>
+                <option value="CNT_POSTS">Cộng vào: Số lượng bài đăng</option>
+                <option value="CNT_SCRIPTS">Cộng vào: Kịch bản video / PR</option>
+                <option value="CNT_SEEDING">Cộng vào: Tương tác / Seeding</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>SL Giao (Chỉ tiêu)</label>
+              <input type="number" name="target_quantity" min="1" value="1" required />
+            </div>
+            <div class="form-group">
+              <label>SL Thực đạt</label>
+              <input type="number" name="quantity" min="0" value="1" required />
+            </div>
+            <div class="form-group">
+              <label>Trọng số phát sinh (%)</label>
+              <input type="number" name="adhoc_weight_pct" min="0" max="50" step="0.5" value="5" />
+            </div>
+            <div class="form-group">
+              <label>Views / Tương tác</label>
+              <input type="number" name="views_or_interactions" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label>Trạng thái</label>
+              <select name="status" required>
+                <option value="Đã đăng">Đã đăng</option>
+                <option value="Hoàn thành">Hoàn thành</option>
+                <option value="Đang viết">Đang viết</option>
+                <option value="Đang duyệt">Đang duyệt</option>
+                <option value="Chưa làm">Chưa làm</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Deadline &amp; Ghi chú</label>
+              <input type="text" name="notes" placeholder="Link tài liệu / Ghi chú..." />
+            </div>
+            <div class="form-group form-submit">
+              <button type="submit" class="btn btn-primary">+ Thêm Task mới</button>
+            </div>
+          </form>
+
+          <div class="table-toolbar">
+            <input type="text" id="filter-content-search" class="toolbar-input" placeholder="🔍 Tìm tên task, loại task, ghi chú..." />
+            <select id="filter-content-category" class="toolbar-select">
+              <option value="">Tất cả loại task</option>
+            </select>
+            <select id="filter-content-scope" class="toolbar-select">
+              <option value="">Cố định &amp; Phát sinh</option>
+              <option value="FIXED">Chỉ KPI Cố định</option>
+              <option value="ADHOC">Chỉ Task phát sinh</option>
+            </select>
+            <select id="filter-content-status" class="toolbar-select">
+              <option value="">Tất cả trạng thái</option>
+              <option value="Đã đăng">Đã đăng</option>
+              <option value="Hoàn thành">Hoàn thành</option>
+              <option value="Đang viết">Đang viết</option>
+              <option value="Đang duyệt">Đang duyệt</option>
+              <option value="Chưa làm">Chưa làm</option>
+            </select>
+            <span id="count-content-tasks" class="toolbar-count">0 task</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ngày</th>
+                  <th>Loại Task &amp; Nhóm</th>
+                  <th>Tên Task / Nội dung</th>
+                  <th>Kênh</th>
+                  <th>Tiến độ (Đạt/Giao)</th>
+                  <th>Views / Tương tác</th>
+                  <th>Điểm phát sinh</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="logs-content-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span>2. BẢNG TỔNG HỢP SẢN LƯỢNG &amp; TÍNH TOÁN THEO TỪNG LOẠI TASK (CỐ ĐỊNH &amp; PHÁT SINH)</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Loại Task / Hạng mục</th>
+                  <th>Phân nhóm</th>
+                  <th>Số đầu việc</th>
+                  <th>Tổng SL Giao</th>
+                  <th>Tổng SL Hoàn thành</th>
+                  <th>% Hoàn thành</th>
+                  <th>Tổng Views / Tương tác</th>
+                  <th>Điểm KPI quy đổi</th>
+                </tr>
+              </thead>
+              <tbody id="breakdown-content_marketing-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span>3. BẢNG CHẤM ĐIỂM KPI THÁNG — CONTENT MARKETING (CỐ ĐỊNH + TASK PHÁT SINH • TRẦN 150%)</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>Hạng mục KPI</th>
+                  <th>Đơn vị</th>
+                  <th>Trọng số</th>
+                  <th>Chỉ tiêu tháng</th>
+                  <th>Thực đạt tháng</th>
+                  <th>% Hoàn thành (Trần 150%)</th>
+                  <th>Điểm quy đổi (%)</th>
+                </tr>
+              </thead>
+              <tbody id="scorecard-content_marketing-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           TAB 3: VIDEO EDITOR
+           =================================================================== -->
+      <section id="tab-video_editor" class="tab-content hidden">
+        <!-- PHẦN OVERVIEW TỔNG HỢP TASK CỦA BỘ PHẬN VIDEO EDITOR -->
+        <div class="dept-overview-header">
+          <div>
+            <h2>OVERVIEW TỔNG HỢP — VIDEO EDITOR</h2>
+            <span>Tổng quan tiến độ dựng clip, sản lượng Short-form/Ads, tổng lượt views và task phát sinh trong kỳ</span>
+          </div>
+          <span class="dept-overview-badge" id="overview-badge-video_editor">Kỳ: 12/2026</span>
+        </div>
+        <div class="cards-grid" id="overview-cards-video_editor"></div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span>1. THÊM TASK VIDEO EDITOR (CHỌN CÓ SẴN HOẶC GÕ TRỰC TIẾP LOẠI VIDEO / TASK MỚI)</span>
+            <div class="panel-header-actions">
+              <button type="button" class="btn btn-light btn-sm" data-manage-catalog="video_editor">
+                ⚙️ Quản lý Danh mục Gợi ý
+              </button>
+            </div>
+          </div>
+
+          <form id="form-video" class="entry-form">
+            <div class="form-group">
+              <label>Ngày bàn giao</label>
+              <input type="date" name="delivery_date" required />
+            </div>
+            <div class="form-group">
+              <label>Loại Task / Định dạng (Chọn hoặc gõ mới)</label>
+              <input
+                type="text"
+                name="task_category"
+                id="input-video-task_type"
+                list="datalist-video-task_type"
+                placeholder="Chọn hoặc nhập loại task mới..."
+                required
+              />
+              <datalist id="datalist-video-task_type"></datalist>
+            </div>
+            <div class="form-group form-span-2">
+              <label>Tên Video / Mã Clip / Nội dung edit</label>
+              <input type="text" name="video_title" placeholder="VD: Clip 09 - Motion Graphic giới thiệu xưởng rang..." required />
+            </div>
+            <div class="form-group">
+              <label>Kênh đăng (Chọn hoặc gõ mới)</label>
+              <input
+                type="text"
+                name="channel"
+                id="input-video-channel"
+                list="datalist-video-channel"
+                placeholder="TikTok, Reels, YouTube..."
+                required
+              />
+              <datalist id="datalist-video-channel"></datalist>
+            </div>
+            <div class="form-group">
+              <label>Chế độ tính KPI</label>
+              <select name="kpi_metric_code" id="select-video-kpi_mode">
+                <option value="AUTO">Tự động nhận diện theo Loại Video</option>
+                <option value="ADHOC_KPI">Task phát sinh (Cộng điểm KPI riêng)</option>
+                <option value="VID_SHORT">Cộng vào: Video Short-form</option>
+                <option value="VID_ADS_B2B">Cộng vào: Video Ads / Review B2B</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>SL Clip Giao</label>
+              <input type="number" name="target_quantity" min="1" value="1" required />
+            </div>
+            <div class="form-group">
+              <label>SL Clip Hoàn thiện</label>
+              <input type="number" name="quantity" min="0" value="1" required />
+            </div>
+            <div class="form-group">
+              <label>Trọng số phát sinh (%)</label>
+              <input type="number" name="adhoc_weight_pct" min="0" max="50" step="0.5" value="5" />
+            </div>
+            <div class="form-group">
+              <label>Lượt Views thực tế</label>
+              <input type="number" name="actual_views" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label>Trạng thái</label>
+              <select name="status" required>
+                <option value="Hoàn thiện">Hoàn thiện</option>
+                <option value="Hoàn thành">Hoàn thành</option>
+                <option value="Đang chỉnh sửa">Đang chỉnh sửa</option>
+                <option value="Chờ duyệt">Chờ duyệt</option>
+                <option value="Chưa làm">Chưa làm</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Link Drive / Ghi chú</label>
+              <input type="text" name="notes" placeholder="Link video / Ghi chú..." />
+            </div>
+            <div class="form-group form-submit">
+              <button type="submit" class="btn btn-primary">+ Thêm Task Video</button>
+            </div>
+          </form>
+
+          <div class="table-toolbar">
+            <input type="text" id="filter-video-search" class="toolbar-input" placeholder="🔍 Tìm tên video, loại task..." />
+            <select id="filter-video-category" class="toolbar-select">
+              <option value="">Tất cả loại video</option>
+            </select>
+            <select id="filter-video-scope" class="toolbar-select">
+              <option value="">Cố định &amp; Phát sinh</option>
+              <option value="FIXED">Chỉ KPI Cố định</option>
+              <option value="ADHOC">Chỉ Task phát sinh</option>
+            </select>
+            <select id="filter-video-status" class="toolbar-select">
+              <option value="">Tất cả trạng thái</option>
+              <option value="Hoàn thiện">Hoàn thiện</option>
+              <option value="Hoàn thành">Hoàn thành</option>
+              <option value="Đang chỉnh sửa">Đang chỉnh sửa</option>
+              <option value="Chờ duyệt">Chờ duyệt</option>
+              <option value="Chưa làm">Chưa làm</option>
+            </select>
+            <span id="count-video-tasks" class="toolbar-count">0 clip</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ngày</th>
+                  <th>Loại Video &amp; Nhóm</th>
+                  <th>Tên Video / Mã Clip</th>
+                  <th>Kênh</th>
+                  <th>Tiến độ (Đạt/Giao)</th>
+                  <th>Views thực tế</th>
+                  <th>Viral (&ge;10k)</th>
+                  <th>Điểm phát sinh</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="logs-video-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span>2. BẢNG TỔNG HỢP SẢN LƯỢNG &amp; TÍNH TOÁN THEO TỪNG LOẠI VIDEO (CỐ ĐỊNH &amp; PHÁT SINH)</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Loại Video / Hạng mục</th>
+                  <th>Phân nhóm</th>
+                  <th>Số đầu việc</th>
+                  <th>Tổng SL Giao</th>
+                  <th>Tổng SL Hoàn thiện</th>
+                  <th>% Hoàn thành</th>
+                  <th>Tổng Views thực tế</th>
+                  <th>Điểm KPI quy đổi</th>
+                </tr>
+              </thead>
+              <tbody id="breakdown-video_editor-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span>3. BẢNG CHẤM ĐIỂM KPI THÁNG — VIDEO EDITOR (CỐ ĐỊNH + TASK PHÁT SINH • TRẦN 150%)</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>Hạng mục KPI</th>
+                  <th>Đơn vị</th>
+                  <th>Trọng số</th>
+                  <th>Chỉ tiêu tháng</th>
+                  <th>Thực đạt tháng</th>
+                  <th>% Hoàn thành (Trần 150%)</th>
+                  <th>Điểm quy đổi (%)</th>
+                </tr>
+              </thead>
+              <tbody id="scorecard-video_editor-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           TAB 4: PERFORMANCE ADS
+           =================================================================== -->
+      <section id="tab-performance_ads" class="tab-content hidden">
+        <!-- PHẦN OVERVIEW TỔNG HỢP TASK CỦA BỘ PHẬN PERFORMANCE ADS -->
+        <div class="dept-overview-header">
+          <div>
+            <h2>OVERVIEW TỔNG HỢP — PERFORMANCE ADS</h2>
+            <span>Tổng quan ngân sách quảng cáo, lượng Mess/Lead, doanh thu chuyển đổi/Shopee và task phát sinh trong kỳ</span>
+          </div>
+          <span class="dept-overview-badge" id="overview-badge-performance_ads">Kỳ: 12/2026</span>
+        </div>
+        <div class="cards-grid" id="overview-cards-performance_ads"></div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span>1. THÊM TASK / CHIẾN DỊCH PERFORMANCE ADS (CHỌN CÓ SẴN HOẶC GÕ MỚI TỰ DO)</span>
+            <div class="panel-header-actions">
+              <button type="button" class="btn btn-light btn-sm" data-manage-catalog="performance_ads">
+                ⚙️ Quản lý Danh mục Gợi ý
+              </button>
+            </div>
+          </div>
+
+          <form id="form-ads" class="entry-form">
+            <div class="form-group">
+              <label>Ngày thực hiện</label>
+              <input type="date" name="ad_date" required />
+            </div>
+            <div class="form-group">
+              <label>Kênh / Loại Task (Chọn hoặc gõ mới)</label>
+              <input
+                type="text"
+                name="campaign_channel"
+                id="input-ads-task_type"
+                list="datalist-ads-task_type"
+                placeholder="Chọn kênh Ads hoặc gõ task phát sinh..."
+                required
+              />
+              <datalist id="datalist-ads-task_type"></datalist>
+            </div>
+            <div class="form-group form-span-2">
+              <label>Tên Task / Chiến dịch chi tiết</label>
+              <input type="text" name="campaign_name" placeholder="VD: Setup Pixel TikTok / Camp Test Tệp Chủ Quán..." required />
+            </div>
+            <div class="form-group">
+              <label>Chế độ tính KPI</label>
+              <select name="kpi_metric_code" id="select-ads-kpi_mode">
+                <option value="AUTO">Chiến dịch Ads chuẩn (Tính Mess/Lead/DT)</option>
+                <option value="ADHOC_KPI">Task phát sinh (Cộng điểm KPI riêng)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>SL Giao / Hoàn thành</label>
+              <div style="display:flex;gap:4px;">
+                <input type="number" name="target_quantity" min="1" value="1" title="SL Giao" style="width:50%;" />
+                <input type="number" name="quantity" min="0" value="1" title="SL Hoàn thành" style="width:50%;" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Trọng số phát sinh (%)</label>
+              <input type="number" name="adhoc_weight_pct" min="0" max="50" step="0.5" value="5" />
+            </div>
+            <div class="form-group">
+              <label>Ngân sách chi (VNĐ)</label>
+              <input type="number" name="ad_spend" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label>Số Mess / Số Lead</label>
+              <div style="display:flex;gap:4px;">
+                <input type="number" name="mess_count" min="0" value="0" placeholder="Mess" title="Số Mess" style="width:50%;" />
+                <input type="number" name="lead_count" min="0" value="0" placeholder="Lead" title="Số Lead" style="width:50%;" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>DT Chuyển đổi (VNĐ)</label>
+              <input type="number" name="conversion_revenue" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label>DT Shopee TMĐT (VNĐ)</label>
+              <input type="number" name="ecommerce_revenue" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label>Trạng thái</label>
+              <select name="status">
+                <option value="Đang chạy">Đang chạy</option>
+                <option value="Hoàn thành">Hoàn thành</option>
+                <option value="Tối ưu">Tối ưu</option>
+                <option value="Tạm dừng">Tạm dừng</option>
+                <option value="Chưa làm">Chưa làm</option>
+              </select>
+            </div>
+            <div class="form-group form-submit">
+              <button type="submit" class="btn btn-primary">+ Thêm Task Ads</button>
+            </div>
+          </form>
+
+          <div class="table-toolbar">
+            <input type="text" id="filter-ads-search" class="toolbar-input" placeholder="🔍 Tìm tên chiến dịch, loại task..." />
+            <select id="filter-ads-channel" class="toolbar-select">
+              <option value="">Tất cả kênh / loại task</option>
+            </select>
+            <select id="filter-ads-scope" class="toolbar-select">
+              <option value="">Chiến dịch &amp; Task phát sinh</option>
+              <option value="FIXED">Chỉ Chiến dịch Ads chuẩn</option>
+              <option value="ADHOC">Chỉ Task phát sinh</option>
+            </select>
+            <select id="filter-ads-status" class="toolbar-select">
+              <option value="">Tất cả trạng thái</option>
+              <option value="Đang chạy">Đang chạy</option>
+              <option value="Hoàn thành">Hoàn thành</option>
+              <option value="Tối ưu">Tối ưu</option>
+              <option value="Tạm dừng">Tạm dừng</option>
+              <option value="Chưa làm">Chưa làm</option>
+            </select>
+            <span id="count-ads-tasks" class="toolbar-count">0 mục</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ngày</th>
+                  <th>Kênh / Loại Task</th>
+                  <th>Tên Task / Chiến dịch</th>
+                  <th>Chi phí</th>
+                  <th>Mess / Lead</th>
+                  <th>CPL</th>
+                  <th>DT Chuyển đổi</th>
+                  <th>DT Shopee</th>
+                  <th>ROAS</th>
+                  <th>Điểm phát sinh</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="logs-ads-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span>2. BẢNG TỔNG HỢP HIỆU QUẢ THEO KÊNH &amp; TASK PHÁT SINH — PERFORMANCE ADS</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kênh / Loại Task</th>
+                  <th>Phân nhóm</th>
+                  <th>Số đầu việc</th>
+                  <th>Tổng Chi phí (VNĐ)</th>
+                  <th>Mess / Leads</th>
+                  <th>Tổng Doanh thu (VNĐ)</th>
+                  <th>ROAS</th>
+                  <th>Điểm KPI phát sinh</th>
+                </tr>
+              </thead>
+              <tbody id="breakdown-performance_ads-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span>3. BẢNG CHẤM ĐIỂM KPI THÁNG — PERFORMANCE ADS (CỐ ĐỊNH + TASK PHÁT SINH • TRẦN 150%)</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>Hạng mục KPI</th>
+                  <th>Đơn vị</th>
+                  <th>Trọng số</th>
+                  <th>Chỉ tiêu tháng</th>
+                  <th>Thực đạt tháng</th>
+                  <th>% Hoàn thành (Trần 150%)</th>
+                  <th>Điểm quy đổi (%)</th>
+                </tr>
+              </thead>
+              <tbody id="scorecard-performance_ads-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VÙNG CHỨA CÁC TAB ĐỘNG CHO THÀNH VIÊN MỚI ĐƯỢC THÊM -->
+      <div id="dynamic-role-sections"></div>
+    </main>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 1: QUẢN LÝ THÀNH VIÊN & SET KPI RIÊNG (DÀNH CHO MARKETING MANAGER)
+       ===================================================================== -->
+  <div id="members-modal" class="modal-backdrop hidden">
+    <div class="modal-box modal-xl">
+      <div class="modal-header">
+        <h3>👥 Quản lý Thành viên / Bộ phận &amp; Thiết lập Bộ KPI Riêng</h3>
+        <button type="button" class="modal-close" data-close-modal="members-modal">&times;</button>
+      </div>
+      <div class="modal-body" style="max-height: 82vh; overflow-y: auto;">
+        <!-- Form Thêm Thành Viên Mới + Set KPI Riêng -->
+        <div class="sub-box">
+          <div class="sub-box-title">A. Thêm Thành viên / Vị trí mới &amp; Tự động khởi tạo KPI riêng</div>
+          <form id="form-create-member">
+            <div class="entry-form" style="padding: 12px 0; border-bottom: none;">
+              <div class="form-group">
+                <label>Tên chức danh / Nhiệm vụ *</label>
+                <input type="text" id="new-member-title" placeholder="VD: Livestream & Shopee / Designer..." required />
+              </div>
+              <div class="form-group">
+                <label>Email đăng nhập chức danh *</label>
+                <input type="email" id="new-member-email" placeholder="VD: livestream@caphevoido.com" required />
+              </div>
+              <div class="form-group">
+                <label>Hình thức nhân sự</label>
+                <select id="new-member-type">
+                  <option value="full_time">Nhân sự chính thức (Full-time)</option>
+                  <option value="collaborator">Cộng tác viên (CTV)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Gợi ý mẫu KPI theo vị trí (1-Click)</label>
+                <select id="new-member-preset">
+                  <option value="custom">-- Tự nhập KPI riêng bên dưới --</option>
+                  <option value="livestream_shopee">Mẫu: Livestream &amp; Vận hành Shopee</option>
+                  <option value="graphic_designer">Mẫu: Thiết kế Đồ họa &amp; POSM</option>
+                  <option value="telesales_b2b">Mẫu: CSKH &amp; Chốt đơn B2B</option>
+                  <option value="affiliate_koc">Mẫu: Booking KOC &amp; Affiliate</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0;">
+              <strong style="font-size:12.5px;color:#A30000;">Danh sách tiêu chí KPI riêng của thành viên này (Độc lập hoàn toàn với các tab khác):</strong>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span id="new-member-weight-total" class="badge badge-good">Tổng trọng số: 100%</span>
+                <button type="button" id="btn-add-kpi-builder-row" class="btn btn-secondary btn-sm">+ Thêm dòng KPI</button>
+              </div>
+            </div>
+
+            <div class="table-wrap" style="border: 1px solid #E5E7EB; border-radius: 8px; margin-bottom: 12px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tên tiêu chí KPI riêng</th>
+                    <th>Đơn vị</th>
+                    <th>Trọng số (%)</th>
+                    <th>Chỉ tiêu tháng</th>
+                    <th>Chiều đánh giá</th>
+                    <th>Xóa</th>
+                  </tr>
+                </thead>
+                <tbody id="new-member-kpi-rows"></tbody>
+              </table>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:10px;">
+              <button type="submit" id="btn-submit-new-member" class="btn btn-primary">
+                ✓ Tạo Thành viên &amp; Khởi tạo Tab KPI riêng
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Danh sách Thành viên hiện có & Tùy chỉnh KPI riêng từng người -->
+        <div class="sub-box" style="margin-top: 18px;">
+          <div class="sub-box-title">B. Danh sách Thành viên / Bộ phận hiện tại &amp; Tùy chỉnh KPI riêng</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Chức danh / Bộ phận</th>
+                  <th>Email đăng nhập</th>
+                  <th>Loại hình</th>
+                  <th>Số KPI riêng</th>
+                  <th>Phân loại</th>
+                  <th>Thao tác quản trị</th>
+                </tr>
+              </thead>
+              <tbody id="members-directory-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Khung chỉnh sửa bộ KPI riêng của thành viên đang chọn -->
+        <div id="member-kpi-editor-box" class="sub-box hidden" style="margin-top: 18px; border-color: #A30000;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div class="sub-box-title" style="margin-bottom:0;" id="member-kpi-editor-title">Tùy chỉnh KPI riêng</div>
+            <button type="button" class="btn-act" onclick="document.getElementById('member-kpi-editor-box').classList.add('hidden')">Đóng khung này</button>
+          </div>
+          <form id="form-add-single-kpi" class="modal-inline-form" style="margin-bottom: 12px;">
+            <input type="hidden" id="edit-kpi-role-code" />
+            <div class="form-group">
+              <label>Tên tiêu chí KPI mới</label>
+              <input type="text" id="single-kpi-name" placeholder="VD: Số phiên Livestream..." required />
+            </div>
+            <div class="form-group">
+              <label>Đơn vị</label>
+              <input type="text" id="single-kpi-unit" placeholder="Phiên / VNĐ / %..." required />
+            </div>
+            <div class="form-group">
+              <label>Trọng số (%)</label>
+              <input type="number" id="single-kpi-weight" min="1" max="100" step="1" value="20" required />
+            </div>
+            <div class="form-group">
+              <label>Chỉ tiêu tháng</label>
+              <input type="number" id="single-kpi-target" min="0.01" step="any" value="10" required />
+            </div>
+            <div class="form-group">
+              <label>Chiều đánh giá</label>
+              <select id="single-kpi-direction">
+                <option value="higher_is_better">Càng cao càng tốt</option>
+                <option value="lower_is_better">Càng thấp càng tốt</option>
+              </select>
+            </div>
+            <div class="form-group form-submit">
+              <button type="submit" class="btn btn-primary">+ Thêm KPI riêng</button>
+            </div>
+          </form>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tên tiêu chí KPI riêng</th>
+                  <th>Đơn vị</th>
+                  <th>Trọng số (%)</th>
+                  <th>Chỉ tiêu tháng (Kỳ đang xem)</th>
+                  <th>Lưu / Xóa bớt</th>
+                </tr>
+              </thead>
+              <tbody id="member-specific-kpis-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: QUẢN LÝ DANH MỤC GỢI Ý LOẠI TASK & KÊNH
+       ===================================================================== -->
+  <div id="catalog-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="catalog-modal-title">Quản lý Danh mục Gợi ý Loại Task &amp; Kênh</h3>
+        <button type="button" class="modal-close" data-close-modal="catalog-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-add-catalog" class="modal-inline-form">
+          <input type="hidden" name="role_code" id="catalog-role-code" />
+          <div class="form-group">
+            <label>Phân loại danh mục</label>
+            <select name="catalog_type" id="catalog-type-select" required>
+              <option value="task_type">Loại Task / Hạng mục</option>
+              <option value="channel">Kênh triển khai</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Tên loại task / kênh</label>
+            <input type="text" name="name" id="catalog-name-input" placeholder="VD: Thiết kế POSM / Livestream..." required />
+          </div>
+          <div class="form-group" id="catalog-kpi-map-group">
+            <label>Quy đổi KPI mặc định</label>
+            <select name="kpi_metric_code" id="catalog-kpi-select">
+              <option value="ADHOC_KPI">Task phát sinh (Cộng điểm KPI riêng)</option>
+            </select>
+          </div>
+          <div class="form-group form-submit">
+            <button type="submit" class="btn btn-primary">+ Lưu gợi ý</button>
+          </div>
+        </form>
+
+        <div class="table-wrap" style="margin-top: 16px; max-height: 340px;">
+          <table>
             <thead>
               <tr>
-                <th>Nhân sự</th>
-                <th>Vị trí</th>
-                <th>Chỉ số trọng tâm</th>
-                <th>Tiến độ KPI</th>
-                <th>Điểm KPI (%)</th>
-                <th>Xếp loại</th>
-                <th>Chi tiết</th>
+                <th>Nhóm</th>
+                <th>Tên hiển thị</th>
+                <th>Chế độ tính KPI</th>
+                <th>Thao tác</th>
               </tr>
             </thead>
-            <tbody id="leaderboardBody"></tbody>
+            <tbody id="catalog-list-tbody"></tbody>
           </table>
         </div>
       </div>
-
-      <div class="charts-grid">
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h3>So Sánh % Hoàn Thành KPI</h3>
-              <p class="subtitle">Mục tiêu chuẩn: 100% (trần tính thưởng 150%)</p>
-            </div>
-          </div>
-          <div class="chart-box">
-            <canvas id="kpiBarChart"></canvas>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h3>Tỷ Trọng Điểm Views Quy Đổi (× 1.5)</h3>
-              <p class="subtitle">Đóng góp độ phủ từ các thành viên sản xuất nội dung & video</p>
-            </div>
-          </div>
-          <div class="chart-box">
-            <canvas id="viewsDoughnutChart"></canvas>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- DYNAMIC MEMBER PANELS -->
-    <div id="memberPanelsContainer"></div>
-  </main>
-
-  <!-- MODAL: THÊM THÀNH VIÊN MỚI -->
-  <div id="modalAddMember" class="modal-backdrop" aria-hidden="true">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div>
-          <h3>Thêm Thành Viên Mới</h3>
-          <p class="subtitle">Tạo không gian theo dõi KPI & tài khoản làm việc chung cho nhân sự mới</p>
-        </div>
-        <button type="button" class="btn-icon-del" onclick="closeModal('modalAddMember')">✕</button>
-      </div>
-      <form id="formAddMember" class="modal-form">
-        <div class="form-grid">
-          <div class="form-group">
-            <label for="memberNameInput">Họ và tên *</label>
-            <input type="text" id="memberNameInput" class="table-input" placeholder="Ví dụ: Minh Quân" required />
-          </div>
-          <div class="form-group">
-            <label for="memberRoleInput">Vị trí / Chức danh *</label>
-            <input type="text" id="memberRoleInput" class="table-input" placeholder="Ví dụ: Social Media / Seeding" required />
-          </div>
-          <div class="form-group">
-            <label for="memberEmailInput">Tài khoản / Email làm việc *</label>
-            <input type="text" id="memberEmailInput" class="table-input" placeholder="quan@voidocoffee.vn" required />
-          </div>
-          <div class="form-group">
-            <label for="memberPermInput">Quyền hạn tài khoản</label>
-            <select id="memberPermInput" class="table-input">
-              <option value="member">Thành viên (Chỉnh sửa KPI & nhật ký của mình)</option>
-              <option value="admin">Quản lý (Toàn quyền chỉnh sửa cả team)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-group" style="margin-top:12px;">
-          <label for="memberTemplateInput">Bộ KPI & Nhật ký khởi tạo</label>
-          <select id="memberTemplateInput" class="table-input">
-            <option value="content">Content Marketing (Bài đăng tuần, Views × 1.5, ER%, Kịch bản)</option>
-            <option value="video">Video Editor (Video hoàn thiện, Views clip × 1.5, Deadline)</option>
-            <option value="ads">Performance Ads (Mess, Leads, CPL ≤ mục tiêu, ROAS, CTR%)</option>
-            <option value="general">Marketing Tổng hợp (Đầu việc tuần, Đúng hạn, Chất lượng)</option>
-          </select>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" onclick="closeModal('modalAddMember')">Hủy</button>
-          <button type="submit" class="btn btn-primary">Tạo thành viên</button>
-        </div>
-      </form>
     </div>
   </div>
 
-  <!-- MODAL: ĐỒNG BỘ & GỘP DỮ LIỆU NHIỀU TÀI KHOẢN -->
-  <div id="modalSync" class="modal-backdrop" aria-hidden="true">
-    <div class="modal-card modal-card-lg">
+  <!-- =====================================================================
+       MODAL 3: CHỈNH SỬA CHI TIẾT TASK (EDIT MODAL)
+       ===================================================================== -->
+  <div id="edit-task-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
       <div class="modal-header">
-        <div>
-          <h3>Đồng Bộ Dữ Liệu Làm Việc Chung</h3>
-          <p class="subtitle">Chia sẻ và gộp tiến độ KPI giữa nhiều tài khoản / thiết bị khác nhau</p>
-        </div>
-        <button type="button" class="btn-icon-del" onclick="closeModal('modalSync')">✕</button>
+        <h3 id="edit-modal-title">Chỉnh sửa thông tin Task</h3>
+        <button type="button" class="modal-close" data-close-modal="edit-task-modal">&times;</button>
       </div>
-
-      <div class="sync-section">
-        <h4>1. Xuất gói dữ liệu hiện tại để gửi cho thành viên / quản lý</h4>
-        <div class="sync-actions">
-          <button type="button" class="btn btn-primary btn-sm" id="btnCopySyncCode">Sao chép mã đồng bộ</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btnDownloadSyncFile">Tải file đồng bộ (.json)</button>
-        </div>
+      <div class="modal-body">
+        <form id="form-edit-task" class="entry-form" style="border:none; padding:0; background:transparent;"></form>
       </div>
+    </div>
+  </div>
 
-      <div class="sync-section">
-        <h4>2. Nhập & Gộp dữ liệu từ tài khoản khác</h4>
-        <p class="subtitle" style="margin-bottom:8px;">Dán mã đồng bộ JSON hoặc chọn file <code>.json</code> từ đồng nghiệp. Hệ thống sẽ tự động gộp thành viên mới và cập nhật số liệu từng nhân sự.</p>
-        <textarea id="syncImportText" class="sync-textarea" rows="5" placeholder='Dán chuỗi JSON đồng bộ vào đây...'></textarea>
-        <div class="sync-actions" style="margin-top:10px;">
-          <label class="btn btn-outline btn-sm" style="cursor:pointer;">
-            Chọn file .json
-            <input type="file" id="syncFileInput" accept=".json,application/json" hidden />
-          </label>
-          <button type="button" class="btn btn-primary btn-sm" id="btnMergeSyncData">Gộp dữ liệu vào bảng</button>
+  <!-- =====================================================================
+       MODAL 4: ĐIỀU CHỈNH CHỈ TIÊU KPI THÁNG (DÀNH CHO MARKETING MANAGER)
+       ===================================================================== -->
+  <div id="targets-modal" class="modal-backdrop hidden">
+    <div class="modal-box modal-lg">
+      <div class="modal-header">
+        <h3 id="targets-modal-title">Điều chỉnh Chỉ tiêu KPI Tháng</h3>
+        <button type="button" class="modal-close" data-close-modal="targets-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 12.5px; color: #6B7280; margin-bottom: 12px;">
+          Thay đổi chỉ tiêu tháng (Target) cho kỳ đang xem. Nhấn <strong>Lưu</strong> trên từng dòng để cập nhật ngay vào bảng chấm điểm.
+        </p>
+        <div class="table-wrap" style="max-height: 420px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Bộ phận / Thành viên</th>
+                <th>Hạng mục KPI</th>
+                <th>Đơn vị</th>
+                <th>Trọng số</th>
+                <th>Chỉ tiêu tháng (Target)</th>
+                <th>Lưu</th>
+              </tr>
+            </thead>
+            <tbody id="targets-editor-tbody"></tbody>
+          </table>
         </div>
       </div>
     </div>
   </div>
 
-  <footer class="footer">
-    <p>© 2026 VOIDO COFFEE ROASTER • Marketing KPI Tracker • Hỗ trợ đa tài khoản & tự động chia tỷ trọng 100%</p>
-  </footer>
-
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-  <script src="js/data.js"></script>
-  <script src="js/app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
